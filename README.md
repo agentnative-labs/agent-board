@@ -33,6 +33,20 @@ The images come from `make screenshots`, which drives the app with demo data: [d
 - Pi, OpenCode and Claude Code. Each project has a default agent; the preparation sheet can override it per task. Pi is always available; turn OpenCode and Claude Code on or off in their Settings tab. A turned-off agent stays visible, greyed out, in the project and preparation pickers, and is left out of the commit agent choice and Migrate to.
 - Pi runs from PiBoard's own install and uses `~/.pi/agent`, so sessions, extensions and logins carry over.
 - OpenCode and Claude Code are installed by you or by PiBoard: when one is missing, its Settings tab offers Install, which runs the vendor's official installer in a terminal sheet after a confirmation. Update runs `opencode upgrade` or `claude update` in the same sheet. An Executable path field overrides auto-detection.
+- Custom CLI: any other terminal agent, described in `~/Library/Application Support/PiBoard/custom-agent.json` and read at launch. It appears in the pickers only while that file is valid; it has no Settings tab and no commit messages. The agent must accept a session id that PiBoard chooses, so PiBoard can resume it:
+
+  ```json
+  {
+    "executable": "~/.local/bin/my-agent",
+    "newSessionArguments": ["--session-id", "{sessionID}"],
+    "promptArguments": ["--", "{prompt}"],
+    "resumeArguments": ["--resume", "{sessionID}"],
+    "sessionFile": "~/.local/state/my-agent/sessions/{sessionID}.json",
+    "activity": "ptyProgress"
+  }
+  ```
+
+  `promptArguments` are added only when the task has a prompt. `sessionFile` is optional; with it, PiBoard checks the session before a resume and deletes the file with the task. `activity` is `ptyProgress` when the agent writes `OSC 9;4` progress like Pi (Working and Idle badges, dots, notifications) or `none`.
 - Migrate to: a task with a stopped session can hand off to another agent, or to a fresh session of the same agent when the context is full. PiBoard writes an editable summary of the old session (task, prompt, last turns, changed files) as the new agent's first prompt. The old session stays on disk.
 
 ### Agent notifications
@@ -154,9 +168,10 @@ PiBoard's own data is under `~/Library/Application Support/PiBoard/`:
 | `piboard.sqlite` | Projects, tasks, settings |
 | `runtime/pi/versions/<version>/` | Installed Pi versions; `runtime/pi/current.json` points at the active one |
 | `runtime/npm-cache/` | npm cache used for Pi installs |
+| `custom-agent.json` | Optional Custom CLI agent, written by you |
 | `worktrees/<project-id>/<task-id>/` | Managed Git worktrees |
 
-Sessions stay where each agent keeps them: `~/.pi/agent/sessions/` for Pi, `~/.claude/projects/` for Claude Code, OpenCode's own database for OpenCode. Deleting a project or task in PiBoard deletes those tasks' sessions, after saying so in the confirmation. Repository files are never deleted; worktrees only when the confirmation lists them. Outside these folders PiBoard writes nothing.
+Sessions stay where each agent keeps them: `~/.pi/agent/sessions/` for Pi, `~/.claude/projects/` for Claude Code, OpenCode's own database for OpenCode, the configured `sessionFile` for a Custom CLI. Deleting a project or task in PiBoard deletes those tasks' sessions, after saying so in the confirmation. Repository files are never deleted; worktrees only when the confirmation lists them. Outside these folders PiBoard writes nothing.
 
 ## Documentation
 

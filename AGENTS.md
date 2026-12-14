@@ -84,7 +84,7 @@ Each screen has one source file; start there.
 
 ## How Pi is driven
 
-- Interactive sessions: `PiAgent` (one of three `AgentAdapter`s) builds `PiLaunchCommand.newSession` or `.resume`, run under the bundled Node with the active Pi version from `PiRuntimeManager`.
+- Interactive sessions: `PiAgent` (one of four `AgentAdapter`s; `CustomCLIAgent` launches the CLI described by `custom-agent.json`) builds `PiLaunchCommand.newSession` or `.resume`, run under the bundled Node with the active Pi version from `PiRuntimeManager`.
 - Chat is offered only when `AgentAdapter.supportsConversation` is true; it gates the preparation picker and the workspace header picker. Other agents stay terminal only.
 - Chat sessions: `PiAgent.conversationLaunchCommand` runs Pi with `--mode rpc`; `PiRPCDriver` speaks JSONL on its stdio, `ConversationSession` reduces events into `ConversationState`, and `AgentProcessManager.startConversation` or `resumeConversation` owns it; see docs/agents/pi-rpc.md.
 - Agent activity: `TerminalProgressScanner` reads Pi's OSC 9;4 progress sequences from the PTY stream; `AgentActivityTracker` debounces them into "settled" (notification plus blue dot); `PTYSession.agentActivity` exposes working or idle live. OpenCode: `OpenCodeEventStream` reads the server's SSE events and feeds the same tracker; `needsInput` (orange dot) means a permission or question is waiting in the terminal. Claude Code: terminal title glyph plus hooks (see the Claude Code bullet).
