@@ -7,6 +7,12 @@ struct AgentKindTests {
         #expect(AgentKind.pi.title == "Pi")
         #expect(AgentKind.opencode.title == "OpenCode")
         #expect(AgentKind.claudeCode.title == "Claude Code")
+        #expect(AgentKind.custom.title == "Custom CLI")
+    }
+
+    @Test func customAgentHasNoToggleAndNoCommitMessages() {
+        #expect(!AgentKind.toggleable.contains(.custom))
+        #expect(!AgentKind.custom.generatesCommitMessages)
     }
 
     @Test func everyKindHasASymbolAndShortTitle() {

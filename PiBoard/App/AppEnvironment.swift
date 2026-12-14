@@ -20,6 +20,7 @@ final class AppEnvironment {
     let piRuntime: PiRuntimeManager
     let openCodeRuntime: UserInstalledRuntime
     let claudeCodeRuntime: UserInstalledRuntime
+    let customRuntime: CustomCLIRuntime
     let claudeCodeLogin: ClaudeCodeLoginProbe
     let runtimeSetup: RuntimeSetupRunner
     let openCodeService: OpenCodeService
@@ -72,6 +73,8 @@ final class AppEnvironment {
         self.openCodeRuntime = openCodeRuntime
         self.openCodeService = openCodeService
         claudeCodeRuntime = Self.makeClaudeCodeRuntime(testing: testing)
+        // Tests must never read the user's own agent config.
+        customRuntime = CustomCLIRuntime(config: testing.isRunningTests ? nil : Self.loadCustomAgentConfig())
         claudeCodeLogin = ClaudeCodeLoginProbe()
         updates = Self.makeUpdateService(database: database, testing: testing)
         let board = Self.makeBoard(database: database, testing: testing)
@@ -104,6 +107,7 @@ final class AppEnvironment {
                 hooks: claudeCodeHooks,
                 runtime: { [claudeCodeRuntime] in try claudeCodeRuntime.activeEntry() }
             ),
+            CustomCLIAgent(config: customRuntime.config, runtime: { [customRuntime] in try customRuntime.activeEntry() }),
         ])
         self.agents = agents
         let sessionSummaries = SessionSummaryStore(agents: agents)
@@ -158,6 +162,8 @@ final class AppEnvironment {
         openCodeRuntime.customExecutablePath = { [preferences] in preferences.executablePath(for: .opencode) }
         claudeCodeRuntime.customExecutablePath = { [preferences] in preferences.executablePath(for: .claudeCode) }
         piRuntime.refresh()
+        customRuntime.refresh()
+        preferences.isCustomAgentAvailable = customRuntime.config != nil
         if !testing.isRunningTests || testing.fakeOpenCode != nil { openCodeRuntime.refresh() }
         if !testing.isRunningTests || testing.fakeClaudeCode != nil { claudeCodeRuntime.refresh() }
         // The listener must be up before a resume, which has no prepare step.
@@ -207,7 +213,12 @@ final class AppEnvironment {
         case .pi: piRuntime
         case .opencode: openCodeRuntime
         case .claudeCode: claudeCodeRuntime
+        case .custom: customRuntime
         }
+    }
+
+    private static func loadCustomAgentConfig() -> CustomAgentConfig? {
+        (try? AppPaths.applicationSupportDirectory()).flatMap(CustomAgentConfig.load(from:))
     }
 
     private static func makeClaudeCodeRuntime(testing: TestingConfiguration) -> UserInstalledRuntime {

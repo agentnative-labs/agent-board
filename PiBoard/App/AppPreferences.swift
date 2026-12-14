@@ -276,8 +276,20 @@ final class AppPreferences {
         agentExecutablePaths[kind] = trimmed.isEmpty ? nil : trimmed
     }
 
+    /// Set at launch from `custom-agent.json`; never persisted.
+    var isCustomAgentAvailable = false
+
     var agentChoices: [AgentKind] {
-        AgentKind.allCases.filter { enabledAgents.contains($0) }
+        AgentKind.allCases.filter { $0.hasSettingsToggle ? enabledAgents.contains($0) : isCustomAgentAvailable }
+    }
+
+    /// Agents listed in pickers at all, enabled or greyed out.
+    var listedAgents: [AgentKind] {
+        AgentKind.allCases.filter { $0.hasSettingsToggle || isCustomAgentAvailable }
+    }
+
+    var commitMessageAgentChoices: [AgentKind] {
+        agentChoices.filter(\.generatesCommitMessages)
     }
 
     /// The agent a new project or picker starts with: the first enabled one in declaration order.
@@ -385,12 +397,12 @@ final class AppPreferences {
     }
 
     static func decodeEnabledAgents(_ json: String?) -> Set<AgentKind> {
-        let all = Set(AgentKind.allCases)
+        let all = Set(AgentKind.toggleable)
         guard let data = json?.data(using: .utf8),
               let stored = try? JSONDecoder().decode([String].self, from: data)
         else { return all }
         // Unknown raw values (an agent removed in a later version) are dropped.
-        let kinds = Set(stored.compactMap(AgentKind.init(rawValue:)))
+        let kinds = Set(stored.compactMap(AgentKind.init(rawValue:))).intersection(all)
         return kinds.isEmpty ? all : kinds
     }
 

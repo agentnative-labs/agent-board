@@ -218,7 +218,7 @@ struct TaskPreparationView: View {
 
     private func agentSection(task: BoardTask, project: Project) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            AgentKindPicker(title: "Agent", selection: $agent, enabled: environment.preferences.agentChoices)
+            AgentKindPicker(title: "Agent", selection: $agent, enabled: environment.preferences.agentChoices, listed: environment.preferences.listedAgents)
                 .disabled(task.sessionID != nil || isBusy)
                 .accessibilityIdentifier(AccessibilityID.preparationAgentPicker)
             if task.sessionID != nil {

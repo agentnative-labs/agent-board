@@ -92,6 +92,16 @@ struct AgentPackage: Equatable, Sendable {
             updateArguments: [selfUpdateCommand]
         )
     )
+
+    /// Never installed or detected: the executable comes from `custom-agent.json`, read by `CustomCLIRuntime`.
+    static let custom = AgentPackage(
+        kind: .custom,
+        npmName: "",
+        entry: .binary(relativePath: ""),
+        runtimeFolderName: "custom",
+        installation: .userInstalled(executableName: "", knownPaths: []),
+        recipe: nil
+    )
 }
 
 /// Derived from `current.json` only; install workflow progress lives in `AgentRuntimeInstallPhase`

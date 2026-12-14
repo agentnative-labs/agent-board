@@ -148,7 +148,7 @@ struct CommitSheet: View {
         let preferences = environment.preferences
         let selected = preferences.commitMessageAgent
         return Menu {
-            ForEach(preferences.agentChoices, id: \.self) { kind in
+            ForEach(preferences.commitMessageAgentChoices, id: \.self) { kind in
                 Toggle(kind.title, isOn: Binding(
                     get: { preferences.commitMessageAgent == kind },
                     set: { _ in

@@ -8,6 +8,12 @@ struct AgentKindPicker: View {
     let title: String
     @Binding var selection: AgentKind
     let enabled: [AgentKind]
+    /// Agents shown at all; the current selection is shown even when missing here.
+    let listed: [AgentKind]
+
+    private var shownAgents: [AgentKind] {
+        AgentKind.allCases.filter { listed.contains($0) || $0 == selection }
+    }
 
     private var guardedSelection: Binding<AgentKind> {
         Binding(
@@ -21,7 +27,7 @@ struct AgentKindPicker: View {
 
     var body: some View {
         Picker(title, selection: guardedSelection) {
-            ForEach(AgentKind.allCases, id: \.self) { kind in
+            ForEach(shownAgents, id: \.self) { kind in
                 Text(isSelectable(kind) ? kind.title : kind.title + Self.offSuffix)
                     .tag(kind)
                     .disabled(!isSelectable(kind))

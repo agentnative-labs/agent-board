@@ -122,7 +122,7 @@ private struct CommitMessagesSection: View {
         @Bindable var preferences = environment.preferences
         Section(Self.title) {
             Picker(Self.pickerTitle, selection: $preferences.commitMessageAgent) {
-                ForEach(preferences.agentChoices, id: \.self) { kind in
+                ForEach(preferences.commitMessageAgentChoices, id: \.self) { kind in
                     Text(kind.title).tag(kind)
                 }
             }

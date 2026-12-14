@@ -282,8 +282,25 @@ struct AppPreferencesTests {
 
     @Test func enabledAgentsDefaultToAll() throws {
         let preferences = AppPreferences(database: try makeDatabase())
-        #expect(preferences.enabledAgents == Set(AgentKind.allCases))
+        #expect(preferences.enabledAgents == Set(AgentKind.toggleable))
+        #expect(preferences.agentChoices == AgentKind.toggleable)
+    }
+
+    @Test func customAgentIsOfferedOnlyWhileAvailable() throws {
+        let preferences = AppPreferences(database: try makeDatabase())
+        #expect(!preferences.agentChoices.contains(.custom))
+        #expect(!preferences.listedAgents.contains(.custom))
+
+        preferences.isCustomAgentAvailable = true
         #expect(preferences.agentChoices == AgentKind.allCases)
+        #expect(preferences.listedAgents == AgentKind.allCases)
+        #expect(!preferences.commitMessageAgentChoices.contains(.custom))
+    }
+
+    @Test func storedCustomAgentIsNotAnEnabledToggle() throws {
+        let database = try makeDatabase()
+        try SettingsRepository(database: database).set(.enabledAgents, value: "[\"custom\",\"pi\"]")
+        #expect(AppPreferences(database: database).enabledAgents == [.pi])
     }
 
     @Test func enabledAgentsRoundTrip() throws {
@@ -364,7 +381,7 @@ struct AppPreferencesTests {
         for stored in ["not json", "[]", "[\"unknown\"]"] {
             let database = try makeDatabase()
             try SettingsRepository(database: database).set(.enabledAgents, value: stored)
-            #expect(AppPreferences(database: database).enabledAgents == Set(AgentKind.allCases))
+            #expect(AppPreferences(database: database).enabledAgents == Set(AgentKind.toggleable))
         }
     }
 
