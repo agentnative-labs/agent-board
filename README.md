@@ -111,7 +111,7 @@ No global Node or Pi install is needed. If you already use Pi, AgentBoard reuses
 
 ## Install
 
-1. Download the newest `AgentBoard-<version>.zip` from [Releases](https://github.com/agentnative-labs/agent-board/releases). Releases are betas for now.
+1. Download the newest `AgentBoard-<version>.zip` from [Releases](https://github.com/agentnative-labs/agent-board/releases).
 2. Unzip and move `AgentBoard.app` to `/Applications`.
 3. Open it. On first open, macOS shows "AgentBoard Not Opened" because it cannot verify the app. Open System Settings > Privacy & Security, click Open Anyway next to the AgentBoard message, and confirm. This happens because releases are ad-hoc signed without a paid Apple Developer account. It is needed once per install.
 4. In Settings > Pi Runtime, click Install Latest to install Pi. For OpenCode or Claude Code, use Install in their Settings tab, or install them yourself.
