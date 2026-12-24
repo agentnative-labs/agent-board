@@ -20,8 +20,8 @@ enum ContinuousCorner {
     static let arcControl2 = CGPoint(x: 0.16906001, y: 0.37282401)
 }
 
-// The source has a neutral gray drop shadow (down to ~160) below the tile, so "non-white" alone overshoots.
-// Tile pixels are either dark or visibly tinted (the light top rim is lavender); the shadow is neither.
+// A source may carry a neutral grey drop shadow below the tile, so "non-white" alone would overshoot.
+// Tile pixels count when they are dark or visibly tinted.
 enum Detection {
     static let darkThreshold: UInt8 = 128
     static let chromaTolerance: UInt8 = 24

@@ -1,8 +1,8 @@
-# Releasing PiBoard
+# Releasing AgentBoard
 
-Releases are built by `.github/workflows/release.yml` in [`semiherdogan/piboard`](https://github.com/semiherdogan/piboard). It runs `scripts/release.sh`, creates the GitHub Release `v<version>` with `PiBoard-<version>.zip`, and publishes the Sparkle feed to the `gh-pages` branch.
+Releases are built by `.github/workflows/release.yml` in [`agentnative-labs/agent-board`](https://github.com/agentnative-labs/agent-board). It runs `scripts/release.sh`, creates the GitHub Release `v<version>` with `AgentBoard-<version>.zip`, and publishes the Sparkle feed to the `gh-pages` branch.
 
-GitHub Pages is enabled for `gh-pages`, so the feed is live at `https://semiherdogan.github.io/piboard/appcast.xml` (the `SUFeedURL` in `project.yml`).
+Once GitHub Pages is enabled for `gh-pages` (see One-time setup), the feed is served at `https://agentnative-labs.github.io/agent-board/appcast.xml` (the `SUFeedURL` in `project.yml`).
 
 Releases are arm64 only (`ARCHS: arm64` in `project.yml`) to match the bundled Node runtime; `scripts/fetch-node.sh` already detects x86_64, but supporting Intel would need a separate universal packaging step.
 
@@ -12,7 +12,7 @@ Runner requirements: Xcode 27 plus the Metal Toolchain component, because SwiftT
 
 The routine path, start to finish in about 5 minutes of work plus 3 to 5 minutes of CI. Everything else in this file is background.
 
-For a coding agent asked to cut a version: run steps 1 to 5, report the run URL from `gh run list -R semiherdogan/piboard -w release.yml -L 1 --json url -q '.[0].url'`, and stop. Never wait for, poll or watch the run; step 6 is the user's. If `gh release list` is not permitted, read the latest version from the live feed instead: `curl -s https://semiherdogan.github.io/piboard/appcast.xml | rg -o '<title>[0-9.]+</title>' | head -1`. Local tags lag behind the ones the workflow creates, so run `git fetch --tags origin` before step 3 when `v<last version>` is missing locally.
+For a coding agent asked to cut a version: run steps 1 to 5, report the run URL from `gh run list -R agentnative-labs/agent-board -w release.yml -L 1 --json url -q '.[0].url'`, and stop. Never wait for, poll or watch the run; step 6 is the user's. If `gh release list` is not permitted, read the latest version from the live feed instead: `curl -s https://agentnative-labs.github.io/agent-board/appcast.xml | rg -o '<title>[0-9.]+</title>' | head -1`. Local tags lag behind the ones the workflow creates, so run `git fetch --tags origin` before step 3 when `v<last version>` is missing locally.
 
 1. Check that `main` is pushed and was tested locally. The workflow skips tests, so `make test` and `make ui-test` must have passed on the pushed commit.
 
@@ -23,7 +23,7 @@ For a coding agent asked to cut a version: run steps 1 to 5, report the run URL 
 2. Find the last release and pick the next version. Betas bump the patch number (0.6.13 after 0.6.12).
 
    ```sh
-   gh release list -R semiherdogan/piboard -L 1
+   gh release list -R agentnative-labs/agent-board -L 1
    ```
 
 3. List what changed since then.
@@ -32,7 +32,7 @@ For a coding agent asked to cut a version: run steps 1 to 5, report the run URL 
    git log --oneline v<last version>..origin/main
    ```
 
-4. Write the release notes as Markdown in a temporary file, for example `$TMPDIR/piboard-notes.md`. They become the GitHub Release body and the Sparkle update window text (`sparkle:format="markdown"`), so write for users, in English, in the template below. Drop empty sections; refactors and test-only changes stay out.
+4. Write the release notes as Markdown in a temporary file, for example `$TMPDIR/agentboard-notes.md`. They become the GitHub Release body and the Sparkle update window text (`sparkle:format="markdown"`), so write for users, in English, in the template below. Drop empty sections; refactors and test-only changes stay out.
 
    ```markdown
    ### New
@@ -48,26 +48,26 @@ For a coding agent asked to cut a version: run steps 1 to 5, report the run URL 
 5. Start the workflow.
 
    ```sh
-   gh workflow run release.yml -R semiherdogan/piboard \
+   gh workflow run release.yml -R agentnative-labs/agent-board \
      -f version=<version> -f channel=beta -f ref=main \
-     -f notes="$(cat "$TMPDIR/piboard-notes.md")"
+     -f notes="$(cat "$TMPDIR/agentboard-notes.md")"
    ```
 
 6. Optional, by hand: follow it, then check the result.
 
    ```sh
-   gh run list -R semiherdogan/piboard -w release.yml -L 1    # run id
-   gh run watch <run id> -R semiherdogan/piboard
-   gh release view v<version> -R semiherdogan/piboard         # prerelease, zip and .delta assets
-   curl -s https://semiherdogan.github.io/piboard/appcast.xml | rg -A4 "<title><version></title>"
+   gh run list -R agentnative-labs/agent-board -w release.yml -L 1    # run id
+   gh run watch <run id> -R agentnative-labs/agent-board
+   gh release view v<version> -R agentnative-labs/agent-board         # prerelease, zip and .delta assets
+   curl -s https://agentnative-labs.github.io/agent-board/appcast.xml | rg -A4 "<title><version></title>"
    ```
 
 If the run fails before "Create GitHub Release", fix the cause and start it again with the same version. If the GitHub Release `v<version>` already exists, use the next version instead. A stable release is the same flow with `channel=stable`.
 
 ## One-time setup
 
-1. Create the GitHub repo `semiherdogan/piboard` and push `main`.
-2. Sparkle EdDSA key pair. One already exists: the public key is in `project.yml` and the private key is in the maintainer's login Keychain and in the `SPARKLE_PRIVATE_KEY` secret. Generate a new pair only when rotating keys (after `make build`, so the Sparkle artifact exists):
+1. Create the GitHub repo `agentnative-labs/agent-board` and push `main`. Push the branch only, not the tags: tags from before the move (`v0.1.0` to `v0.8.4`) belong to the old repository, and the first version released here must be higher than them, because a GitHub Release for a tag that already exists attaches to that tag's old commit. The Site workflow fails on pushes that touch `site/` until the first Release run has created `gh-pages`; that is expected.
+2. Sparkle EdDSA key pair. One already exists: the public key is in `project.yml` and the private key is in the maintainer's login Keychain. Repository secrets are not copied to a new repository, so export it with `generate_keys -x` (step 4) and add it as the `SPARKLE_PRIVATE_KEY` secret before the first release. Both commands need `make build` first, so the Sparkle artifact exists. Generate a new pair only when rotating keys:
 
    ```sh
    build/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys
@@ -75,7 +75,7 @@ If the run fails before "Create GitHub Release", fix the cause and start it agai
 
    The private key is stored in your login Keychain; the command prints the public key.
 3. After rotating, put the new public key into `project.yml` (`SUPublicEDKey`) and commit it. Installed apps only accept updates signed with the key they were built with, so rotation breaks the update path for existing installs.
-4. After rotating, export the private key and store it as the repository secret `SPARKLE_PRIVATE_KEY`:
+4. For a new repository or after rotating, export the private key and store it as the repository secret `SPARKLE_PRIVATE_KEY`:
 
    ```sh
    build/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys -x sparkle_private_key.txt
@@ -106,23 +106,11 @@ Requires a paid Apple Developer account. When `DEVELOPER_ID_CERT_P12_BASE64` is 
 
 `CFBundleVersion` is `BUILD_NUMBER_BASE` (100) plus the workflow run number, so it always increases.
 
-### Example: the first betas
-
-The flow above produced three betas on 2026-10-06, all with `channel` `beta`:
-
-| Version | Build | GitHub Release |
-| --- | --- | --- |
-| 0.1.0 | 102 | `v0.1.0`, prerelease |
-| 0.1.1 | 103 | `v0.1.1`, prerelease |
-| 0.1.2 | 104 | `v0.1.2`, prerelease |
-
-Each run appended an item to the same `appcast.xml`, so an older install with the Beta channel selected is offered the newest beta through Sparkle. A Stable install ignores all three.
-
 ## Feed layout
 
 Both channels share one feed, `appcast.xml`. Moving the feed to Cloudflare Pages or R2 is a possible future alternative to GitHub Pages; only `SUFeedURL` and the publish step would change. Beta items carry `<sparkle:channel>beta</sparkle:channel>`. Sparkle ignores them unless the app's channel picker is set to Beta. `release.sh` downloads the published feed first, and `generate_appcast` keeps its existing items, so no `releases/` folder is needed on `gh-pages`. Sparkle keeps the newest 3 items per branch by default.
 
-`release.sh` also downloads the previous two release archives from GitHub Releases, and `generate_appcast` builds `.delta` files against them. The deltas are uploaded to the new GitHub Release next to the zip, and Sparkle falls back to the full zip when no delta matches the installed build. The first release after enabling this still downloads the full zip, because no delta exists yet for the installed build. `generate_appcast` rewrites every rescanned archive's URL under the new `--download-url-prefix`, so `release.sh` rebuilds each previous zip URL from its file name (`v<version>/PiBoard-<version>.zip`) instead of trusting the feed, and after generation rewrites the zip enclosures back to their own version folders. Deltas stay under the new version, where they are uploaded.
+`release.sh` also downloads the previous two release archives from GitHub Releases, and `generate_appcast` builds `.delta` files against them. The deltas are uploaded to the new GitHub Release next to the zip, and Sparkle falls back to the full zip when no delta matches the installed build. The first release after enabling this still downloads the full zip, because no delta exists yet for the installed build. `generate_appcast` rewrites every rescanned archive's URL under the new `--download-url-prefix`, so `release.sh` rebuilds each previous zip URL from its file name (`v<version>/AgentBoard-<version>.zip`) instead of trusting the feed, and after generation rewrites the zip enclosures back to their own version folders. Deltas stay under the new version, where they are uploaded.
 
 ## Website
 
@@ -132,7 +120,7 @@ The website shares the `gh-pages` branch with `appcast.xml`. `.github/workflows/
 
 Without Developer ID the app is ad-hoc signed and not notarized:
 
-- First launch: on first open, macOS shows "PiBoard Not Opened" because it cannot verify the app. Open System Settings > Privacy & Security, click Open Anyway next to the PiBoard message, and confirm. This happens because releases are ad-hoc signed without a paid Apple Developer account. It is needed once per install.
+- First launch: on first open, macOS shows "AgentBoard Not Opened" because it cannot verify the app. Open System Settings > Privacy & Security, click Open Anyway next to the AgentBoard message, and confirm. This happens because releases are ad-hoc signed without a paid Apple Developer account. It is needed once per install.
 - Updates still work: Sparkle verifies every download against the EdDSA public key embedded in the app, independent of Apple signing.
 
 ### Ad-hoc builds and hardened runtime
@@ -147,4 +135,4 @@ As a guard, the script fails an ad-hoc build whose signature still carries the `
 make release-dry-run
 ```
 
-This builds an ad-hoc signed `0.0.0` (build 1) beta into `build/release/PiBoard-0.0.0.zip`. Unit tests run first (`PiBoardTests` only; the monkey UI test is not part of a release); `SKIP_TESTS=1` skips them. With `SPARKLE_PRIVATE_KEY` unset, the appcast step is skipped and the run still succeeds. Run `scripts/release.sh --help` for all options.
+This builds an ad-hoc signed `0.0.0` (build 1) beta into `build/release/AgentBoard-0.0.0.zip`. Unit tests run first (`AgentBoardTests` only; the monkey UI test is not part of a release); `SKIP_TESTS=1` skips them. With `SPARKLE_PRIVATE_KEY` unset, the appcast step is skipped and the run still succeeds. Run `scripts/release.sh --help` for all options.

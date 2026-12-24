@@ -1,23 +1,23 @@
 # Architecture
 
-PiBoard is a single-target SwiftUI app (`PiBoard/`) with one unit test bundle (`PiBoardTests/`). Code is split into layers by folder; there are no Swift packages of its own. External dependencies: SwiftTerm (terminal emulator view and PTY process), Sparkle (self-update) and the system `libsqlite3`.
+AgentBoard is a single-target SwiftUI app (`AgentBoard/`) with one unit test bundle (`AgentBoardTests/`). Code is split into layers by folder; there are no Swift packages of its own. External dependencies: SwiftTerm (terminal emulator view and PTY process), Sparkle (self-update) and the system `libsqlite3`.
 
 ## Layers
 
 | Layer | Folder | Responsibility |
 | --- | --- | --- |
-| App | `PiBoard/App` | Composition root, window and scene setup, app delegate (quit confirmation), file locations, user preferences. `BoardModel` lives in `AppModel.swift`. |
-| Domain | `PiBoard/Domain` | Plain value types and pure logic: `Project`, `BoardTask`, `TaskStatus`, `RunContext`, `TaskRuntimeState`, `PTYRuntimeState`, `TaskOrdering`, `PromptComposer`, `ProjectExportDocument`, `SemanticVersion`; `Domain/Conversation` holds the chat model (`ConversationEvent`, `ConversationState`, `SessionInterface`) and `ConversationReducer`, which folds events into state. No I/O. |
-| Persistence | `PiBoard/Persistence` | SQLite wrapper (`Database`, `Connection`), repositories for projects, tasks and settings, numbered migrations. |
-| Services | `PiBoard/Services` | Processes, Git, files and the network: PTY sessions, Pi process lifecycle, Pi runtime install, Git and worktrees, external apps, export files, updates. |
-| Features | `PiBoard/Features` | SwiftUI views and their small view models, one folder per screen: Board, Preparation, Projects, Settings, TaskDetail, Terminal. |
-| Shared | `PiBoard/Shared` | Reusable view components (banner, status badge, prompt editor) and utilities (`Diagnostics` loggers, preview sample data). |
+| App | `AgentBoard/App` | Composition root, window and scene setup, app delegate (quit confirmation), file locations, user preferences. `BoardModel` lives in `AppModel.swift`. |
+| Domain | `AgentBoard/Domain` | Plain value types and pure logic: `Project`, `BoardTask`, `TaskStatus`, `RunContext`, `TaskRuntimeState`, `PTYRuntimeState`, `TaskOrdering`, `PromptComposer`, `ProjectExportDocument`, `SemanticVersion`; `Domain/Conversation` holds the chat model (`ConversationEvent`, `ConversationState`, `SessionInterface`) and `ConversationReducer`, which folds events into state. No I/O. |
+| Persistence | `AgentBoard/Persistence` | SQLite wrapper (`Database`, `Connection`), repositories for projects, tasks and settings, numbered migrations. |
+| Services | `AgentBoard/Services` | Processes, Git, files and the network: PTY sessions, Pi process lifecycle, Pi runtime install, Git and worktrees, external apps, export files, updates. |
+| Features | `AgentBoard/Features` | SwiftUI views and their small view models, one folder per screen: Board, Preparation, Projects, Settings, TaskDetail, Terminal. |
+| Shared | `AgentBoard/Shared` | Reusable view components (banner, status badge, prompt editor) and utilities (`Diagnostics` loggers, preview sample data). |
 
 ### App: composition root
 
-`AppEnvironment` (`PiBoard/App/AppEnvironment.swift`) builds every long-lived object once and is injected into SwiftUI with `.environment(...)`:
+`AppEnvironment` (`AgentBoard/App/AppEnvironment.swift`) builds every long-lived object once and is injected into SwiftUI with `.environment(...)`:
 
-- Opens `piboard.sqlite` and runs migrations. If that fails it falls back to an in-memory database and sets `startupError`, so the UI still works but nothing persists.
+- Opens `agentboard.sqlite` and runs migrations. If that fails it falls back to an in-memory database and sets `startupError`, so the UI still works but nothing persists.
 - Creates `BoardModel`, `AppPreferences`, `PiRuntimeManager`, `AgentRegistry`, `AgentProcessManager`, `GitService`, `WorktreeService`, `ExternalAppActions`, `WorktreeActions` and `UpdateService`.
 - Wires `PiRuntimeManager.versionsInUse` to the process manager, so a runtime version used by a live session is never deleted.
 - Re-applies terminal preferences to every live session when they change.
@@ -25,7 +25,7 @@ PiBoard is a single-target SwiftUI app (`PiBoard/`) with one unit test bundle (`
 
 `AppDelegate` owns the quit confirmation (see [Process and terminal model](#process-and-terminal-model)).
 
-`PiBoardApp.init` calls `ScrollerStylePolicy.apply()`, which writes the app-domain `AppleShowScrollBars = WhenScrolling` default before any window exists. AppKit reads it once at launch, so every scroll view (SwiftUI, `NSScrollView`, the composer) gets overlay scrollers whatever the system setting; SwiftTerm's own scroller defaults to overlay and is left alone.
+`AgentBoardApp.init` calls `ScrollerStylePolicy.apply()`, which writes the app-domain `AppleShowScrollBars = WhenScrolling` default before any window exists. AppKit reads it once at launch, so every scroll view (SwiftUI, `NSScrollView`, the composer) gets overlay scrollers whatever the system setting; SwiftTerm's own scroller defaults to overlay and is left alone.
 
 ### Persistence
 
@@ -46,14 +46,14 @@ See [development.md](development.md#adding-a-migration) for how to add one.
 
 | Service | File | What it does |
 | --- | --- | --- |
-| `PTYSession` | `Services/PTYSession.swift` | Owns one SwiftTerm `LocalProcess` (PTY child) and one `PiBoardTerminalView`. Starts the child, forwards output to the view, resizes the PTY, stops with SIGTERM then SIGKILL, decodes the `waitpid` status into an exit code. |
+| `PTYSession` | `Services/PTYSession.swift` | Owns one SwiftTerm `LocalProcess` (PTY child) and one `AgentBoardTerminalView`. Starts the child, forwards output to the view, resizes the PTY, stops with SIGTERM then SIGKILL, decodes the `waitpid` status into an exit code. |
 | `AgentProcessManager` | `Services/AgentProcessManager.swift` | One `PTYSession` or one `ConversationSession` per task. Enforces the current-tree lock, asks the task's `AgentAdapter` for the launch command and session checks, tracks `runtimeStates` per task and the runtime version each session launched with. Implements `stopAll()` for quit; `ProcessQuitPolicy` holds the grace period it shares with `ShellSessions`. |
 | `ConversationDriver`, `PiRPCDriver` | `Services/Conversation/` | `ConversationDriver` is the agent-neutral protocol for a process that speaks a structured chat channel (start, prompt, abort, state and history queries, dialog answers, shutdown). `PiRPCDriver` implements it for `pi --mode rpc`: one child under the bundled Node, JSONL over stdin and stdout, responses matched by command id with a timeout, stdin close then SIGTERM then SIGKILL on shutdown. |
 | `ConversationSession` | `Services/Conversation/ConversationSession.swift` | `@MainActor @Observable` chat session over one driver: folds driver events into `ConversationState` through `ConversationReducer`, exposes `runtimeState` (a `PTYRuntimeState`, so the manager observes it like a pty), `agentActivity` and the settled callback, and turns driver failures into `lastError`. |
 | `PiRPCCodec`, `JSONLineFramer` | `Services/Conversation/` | `JSONLineFramer` splits stdout on LF only (never U+2028 or U+2029). `PiRPCCodec` encodes commands and decodes Pi's records into `ConversationEvent`, `ConversationMessage` and the payload types. |
 | `SessionInterfaceSwitcher` | `Services/SessionInterfaceSwitcher.swift` | Moves a live task between terminal and chat: stops the process (force-kill after the grace period, failing if it still runs), records `BoardTask.interface`, then resumes the same session through `AgentSessionResumer`. |
 | `AgentSessionResumer` | `Services/AgentSessionResumer.swift` | Resume for both the preparation sheet and the terminal workspace: validates the worktree (`WorktreeResumeCheck`), asks the adapter whether the session still exists, launches through `AgentProcessManager.resume` (or `resumeConversation` for a `.chat` task) and maps the launch errors to one `ResumeOutcome`. |
-| `AgentAdapter`, `PiAgent`, `AgentRegistry` | `Services/` | What PiBoard needs from a coding agent: session id, session preparation, launch command, session existence, deletion, summary, activity source. A new tool is a new adapter, not a change to the manager |
+| `AgentAdapter`, `PiAgent`, `AgentRegistry` | `Services/` | What AgentBoard needs from a coding agent: session id, session preparation, launch command, session existence, deletion, summary, activity source. A new tool is a new adapter, not a change to the manager |
 | `OpenCodeAgent` | `Services/OpenCodeAgent.swift` | OpenCode v2: user-installed binary launched with `--session <id> [--prompt <text>] <cwd>`, sessions created, read and deleted through the shared background server, activity source `.serverEvents`. |
 | `OpenCodeService` | `Services/OpenCodeService.swift` | Discovers the shared OpenCode server once (`OpenCodeServiceLocator`), caches an `OpenCodeClient`, and drops it after a 401 so the password is re-read from `service.json`. |
 | `ClaudeCodeAgent` | `Services/ClaudeCodeAgent.swift` | Claude Code: user-installed native binary launched with `--session-id <uuid> --name <title> [--settings <hooks json>] -- <prompt>`, or `--resume <id> [--agent=<name>]`; sessions found by `ClaudeSessionLocator` under `~/.claude/projects`, summary by `ClaudeSessionReader`, deletion removes the session file; activity source `.ptyTitleWithHooks`. See `docs/agents/claude-code.md`. |
@@ -87,7 +87,7 @@ See [development.md](development.md#adding-a-migration) for how to add one.
 | `Conversation` | `ConversationView` (timeline, follow-the-bottom scrolling, drop target), `ConversationTimelineLayout` and `ConversationTurnView` ("Worked for" groups), `ConversationItemRow`, `ConversationComposer` (send, queue, attachments, model and thinking pickers), `ConversationDialogCard`, `ChatAttachment`, `MarkdownBlocks` |
 | `Projects` | `ProjectSidebarView` (folder and export-file drop), `NewProjectSheet`, `EditProjectSheet`, export/import panels |
 | `TaskDetail` | `TaskDetailView` |
-| `Terminal` | `TerminalWorkspaceView`, `TerminalHostView` (`NSViewRepresentable`), `PiBoardTerminalView` (context menu), appearance and preferences |
+| `Terminal` | `TerminalWorkspaceView`, `TerminalHostView` (`NSViewRepresentable`), `AgentBoardTerminalView` (context menu), appearance and preferences |
 | `Settings` | `SettingsView` (General), `TerminalSettingsView`, `PiRuntimeSettingsView` |
 
 ## Adding an agent
@@ -121,7 +121,7 @@ Moving a running task out of In Progress asks "Pi is still running for this task
 ```
 TerminalWorkspaceView
   └── TerminalHostView (NSViewRepresentable, container NSView)
-        └── PiBoardTerminalView (SwiftTerm TerminalView)   <- owned by PTYSession
+        └── AgentBoardTerminalView (SwiftTerm TerminalView)   <- owned by PTYSession
 AgentProcessManager   (asks AgentRegistry -> AgentAdapter for launch and session checks)
   └── sessions[taskID] = PTYSession
         ├── LocalProcess (PTY master fd, child pid)
@@ -132,7 +132,7 @@ AgentProcessManager   (asks AgentRegistry -> AgentAdapter for launch and session
 - **Attach and detach.** `TerminalHostView.updateNSView` moves the session's view into a fresh container when the workspace appears and makes it first responder. When the same host receives a new session for the task (Resume after an exit, Start Fresh) the previous view is removed first, so swaps never stack terminals. `dismantleNSView` removes it and resigns first responder. The process is unaffected. Both events are logged in the `ui` category.
 - **Sizing.** The container lays out the terminal view from its bounds. On the first real layout `syncWindowSize()` pushes rows and columns to the PTY, because SwiftTerm does not report a size change when the computed size equals the startup size.
 - **Stop.** `terminate()` sends SIGTERM directly to the child and arms a 5 s fallback that sends SIGKILL. It does not call `LocalProcess.terminate()`, because that cancels SwiftTerm's exit monitor and the exit would never be observed.
-- **Quit.** `AppDelegate.applicationShouldTerminate` counts active sessions. If any exist it shows "Quit PiBoard?" with "Stop and Quit" and "Cancel". On confirm, `AgentProcessManager.stopAll()` sends SIGTERM to every session, waits up to 2 s for exits, then SIGKILLs survivors. Tasks keep their workflow state and can be resumed.
+- **Quit.** `AppDelegate.applicationShouldTerminate` counts active sessions. If any exist it shows "Quit AgentBoard?" with "Stop and Quit" and "Cancel". On confirm, `AgentProcessManager.stopAll()` sends SIGTERM to every session, waits up to 2 s for exits, then SIGKILLs survivors. Tasks keep their workflow state and can be resumed.
 - **Focus mode.** The expand button switches the split view to detail only. Same PTY, same view.
 
 ### Conversation model
@@ -182,12 +182,12 @@ Resume (`Resume Pi` in the sheet or the terminal workspace) goes through `AgentS
 ## Runtime layout on disk
 
 ```
-PiBoard.app/Contents/Resources/node/            bundled Node 24 (copied from Runtime/node)
+AgentBoard.app/Contents/Resources/node/            bundled Node 24 (copied from Runtime/node)
 ├── bin/node
 └── lib/node_modules/npm/bin/npm-cli.js
 
-~/Library/Application Support/PiBoard/
-├── piboard.sqlite                              (+ -wal, -shm)
+~/Library/Application Support/AgentBoard/
+├── agentboard.sqlite                              (+ -wal, -shm)
 ├── runtime/
 │   ├── npm-cache/                              npm cache used for Pi installs
 │   └── pi/
@@ -219,7 +219,7 @@ A failed install deletes its version directory and leaves the active version unt
   - New: `<entry> --mode rpc --session-id <uuid> [--name <task title>] [--approve]`; the prompt is sent as an RPC command after start, never on argv.
   - Resume: `<entry> --mode rpc --session <uuid> [--approve]`; `--approve` is passed when the project `trustsPiResources`.
 - Working directory: the project folder (current tree) or the task worktree.
-- Environment: `LaunchEnvironment.shared`, which is the inherited process environment overlaid with what the user's login shell reports (`$SHELL -l -i -c env`, resolved once at startup with a 3 s timeout, see `Services/LaunchEnvironment.swift`), plus `TERM=xterm-256color` and `COLORTERM=truecolor`. `PI_CODING_AGENT_DIR` is never set, so Pi uses `~/.pi/agent` exactly like a normal terminal. PiBoard reads that folder to locate session files (`PiSessionLocator`) and deletes a task's session file when the task is deleted (`DeletionActions`); it never writes there otherwise.
+- Environment: `LaunchEnvironment.shared`, which is the inherited process environment overlaid with what the user's login shell reports (`$SHELL -l -i -c env`, resolved once at startup with a 3 s timeout, see `Services/LaunchEnvironment.swift`), plus `TERM=xterm-256color` and `COLORTERM=truecolor`. `PI_CODING_AGENT_DIR` is never set, so Pi uses `~/.pi/agent` exactly like a normal terminal. AgentBoard reads that folder to locate session files (`PiSessionLocator`) and deletes a task's session file when the task is deleted (`DeletionActions`); it never writes there otherwise.
 - Pi is the direct child of the PTY, not a shell. When Pi exits, the terminal shows the exit overlay with Resume; there is no shell prompt afterwards. This differs from spec section 42.3, which asked for a user login shell. `PTYSession.startLoginShell` serves the board's terminal drawer (`ShellSessions`), not Pi.
 
 ## Concurrency
@@ -234,7 +234,7 @@ A failed install deletes its version directory and leaves the active version unt
 
 ## Diagnostics
 
-All logs use subsystem `dev.piboard` (`PiBoard/Shared/Utilities/Diagnostics.swift`).
+All logs use subsystem `dev.agentnative-labs.agentboard` (`AgentBoard/Shared/Utilities/Diagnostics.swift`).
 
 | Category | Logged events |
 | --- | --- |
@@ -244,7 +244,7 @@ All logs use subsystem `dev.piboard` (`PiBoard/Shared/Utilities/Diagnostics.swif
 | `process` | Session file check before resume, live process registry write failures |
 
 ```sh
-log show --predicate 'subsystem == "dev.piboard"' --info --last 30m
-log show --predicate 'subsystem == "dev.piboard" AND category == "ui"' --last 1d   # persisted, works after a quit
-log stream --predicate 'subsystem == "dev.piboard" AND category == "ui"'
+log show --predicate 'subsystem == "dev.agentnative-labs.agentboard"' --info --last 30m
+log show --predicate 'subsystem == "dev.agentnative-labs.agentboard" AND category == "ui"' --last 1d   # persisted, works after a quit
+log stream --predicate 'subsystem == "dev.agentnative-labs.agentboard" AND category == "ui"'
 ```

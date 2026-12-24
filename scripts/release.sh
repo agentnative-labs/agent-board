@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds, signs, packages and (optionally) notarizes PiBoard, then generates the Sparkle appcast.
+# Builds, signs, packages and (optionally) notarizes AgentBoard, then generates the Sparkle appcast.
 #
 # Every option can be given as a flag or as the environment variable in brackets:
 #   --version <x.y.z>         [VERSION]       CFBundleShortVersionString (required)
@@ -27,17 +27,17 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
-APP_NAME="PiBoard"
-PROJECT="PiBoard.xcodeproj"
-SCHEME="PiBoard"
+APP_NAME="AgentBoard"
+PROJECT="AgentBoard.xcodeproj"
+SCHEME="AgentBoard"
 DERIVED_DATA="build/DerivedData"
 SPARKLE_BIN_DIR="$DERIVED_DATA/SourcePackages/artifacts/sparkle/Sparkle/bin"
-GITHUB_REPO="semiherdogan/piboard"
+GITHUB_REPO="agentnative-labs/agent-board"
 GITHUB_RELEASE_DOWNLOAD_URL="https://github.com/$GITHUB_REPO/releases/download"
 # Previous archives to fetch for delta generation; two covers users one or two releases behind.
 DELTA_PREVIOUS_VERSIONS=2
 APPCAST_NAME="appcast.xml"
-PUBLISHED_APPCAST_URL="https://semiherdogan.github.io/piboard/$APPCAST_NAME"
+PUBLISHED_APPCAST_URL="https://agentnative-labs.github.io/agent-board/$APPCAST_NAME"
 # Must match UpdateChannel.betaSparkleChannel in the app.
 BETA_SPARKLE_CHANNEL="beta"
 # Must match UpdateService.placeholderPublicEDKey and project.yml.
@@ -128,7 +128,7 @@ else
     # Unit tests only: the XCUITest monkey test needs a real session and display, which the CI runner does not have.
     step "Running tests"
     xcodebuild -project "$PROJECT" -scheme "$SCHEME" -destination 'platform=macOS' -configuration Debug \
-        -skipPackagePluginValidation -derivedDataPath "$DERIVED_DATA" -only-testing:PiBoardTests test
+        -skipPackagePluginValidation -derivedDataPath "$DERIVED_DATA" -only-testing:AgentBoardTests test
 fi
 
 step "Archiving $VERSION ($BUILD_NUMBER), signing mode $SIGNING_MODE"

@@ -1,6 +1,6 @@
-name: PiBoard
+name: AgentBoard
 options:
-  bundleIdPrefix: dev.piboard
+  bundleIdPrefix: dev.agentnative-labs
   deploymentTarget:
     macOS: "26.0"
   createIntermediateGroups: true
@@ -31,16 +31,16 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
-  PiBoard:
+  AgentBoard:
     type: application
     platform: macOS
     sources:
-      - path: PiBoard
+      - path: AgentBoard
       - path: Runtime/node
         type: folder
         buildPhase: resources
     entitlements:
-      path: PiBoard/Resources/PiBoard.entitlements
+      path: AgentBoard/Resources/AgentBoard.entitlements
       properties:
         com.apple.security.app-sandbox: false
     dependencies:
@@ -48,66 +48,66 @@ targets:
       - package: Sparkle
       - sdk: libsqlite3.tbd
     info:
-      path: PiBoard/Resources/Info.plist
+      path: AgentBoard/Resources/Info.plist
       properties:
-        CFBundleName: PiBoard
-        CFBundleDisplayName: PiBoard
+        CFBundleName: AgentBoard
+        CFBundleDisplayName: AgentBoard
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSMinimumSystemVersion: "$(MACOSX_DEPLOYMENT_TARGET)"
         LSApplicationCategoryType: public.app-category.developer-tools
         NSHumanReadableCopyright: ""
-        SUFeedURL: https://semiherdogan.github.io/piboard/appcast.xml
+        SUFeedURL: https://agentnative-labs.github.io/agent-board/appcast.xml
         # Paste the output of Sparkle's generate_keys here; see docs/RELEASING.md.
         SUPublicEDKey: "IfPTva83i2i7hfE9SyeeIiwO+uNfa5J7nFE0jLNMBWw="
         SUEnableAutomaticChecks: true
         SUScheduledCheckInterval: 86400
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.piboard.PiBoard
+        PRODUCT_BUNDLE_IDENTIFIER: dev.agentnative-labs.AgentBoard
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
 
-  PiBoardTests:
+  AgentBoardTests:
     type: bundle.unit-test
     platform: macOS
     sources:
-      - path: PiBoardTests
+      - path: AgentBoardTests
       - path: TestSupport
     dependencies:
-      - target: PiBoard
+      - target: AgentBoard
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.piboard.PiBoardTests
+        PRODUCT_BUNDLE_IDENTIFIER: dev.agentnative-labs.AgentBoardTests
         GENERATE_INFOPLIST_FILE: YES
 
-  PiBoardUITests:
+  AgentBoardUITests:
     type: bundle.ui-testing
     platform: macOS
     sources:
-      - path: PiBoardUITests
+      - path: AgentBoardUITests
       - path: TestSupport
     dependencies:
-      - target: PiBoard
+      - target: AgentBoard
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.piboard.PiBoardUITests
+        PRODUCT_BUNDLE_IDENTIFIER: dev.agentnative-labs.AgentBoardUITests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: PiBoard
+        TEST_TARGET_NAME: AgentBoard
         # The ad-hoc signed runner would otherwise refuse to load the ad-hoc test bundle (library validation).
         ENABLE_HARDENED_RUNTIME: NO
 
 schemes:
-  PiBoard:
+  AgentBoard:
     build:
       targets:
-        PiBoard: all
-        PiBoardTests: [test]
-        PiBoardUITests: [test]
+        AgentBoard: all
+        AgentBoardTests: [test]
+        AgentBoardUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
-        - PiBoardTests
-        - PiBoardUITests
+        - AgentBoardTests
+        - AgentBoardUITests

@@ -111,7 +111,7 @@ const TABS = [
     id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard',
     build: () => [
       section('Shortcuts', ...Shortcuts.map(({ title, keys }) => row(title, shortcutControl(title, keys))),
-        note('Shortcuts work while PiBoard is the active app. Press Escape to cancel a recording.')),
+        note('Shortcuts work while AgentBoard is the active app. Press Escape to cancel a recording.')),
     ],
   },
   {
@@ -133,7 +133,7 @@ const TABS = [
         ...executableRows('OpenCode executable path', SAMPLE.opencodePath),
         row('Status', readyPill()), row('Version', value(SAMPLE.opencodeVersion)), row('Executable', value(SAMPLE.opencodePath)),
         actions('Refresh', 'Update'),
-        note('Install runs the official installer; Update runs opencode upgrade. PiBoard uses the path set above, otherwise the copy it finds at ~/.opencode/bin/opencode or on your shell PATH.')),
+        note('Install runs the official installer; Update runs opencode upgrade. AgentBoard uses the path set above, otherwise the copy it finds at ~/.opencode/bin/opencode or on your shell PATH.')),
     ],
   },
   {
@@ -143,7 +143,7 @@ const TABS = [
         ...executableRows('Claude Code executable path', SAMPLE.claudePath),
         row('Status', readyPill()), row('Version', value(SAMPLE.claudeVersion)), row('Executable', value(SAMPLE.claudePath)), row('Login', value(SAMPLE.claudeLogin)),
         actions('Refresh', 'Update'),
-        note('Install runs the official installer; Update runs claude update. PiBoard uses the path set above, otherwise the copy it finds at ~/.local/bin/claude or on your shell PATH. Sign in by running claude and /login in a terminal.')),
+        note('Install runs the official installer; Update runs claude update. AgentBoard uses the path set above, otherwise the copy it finds at ~/.local/bin/claude or on your shell PATH. Sign in by running claude and /login in a terminal.')),
       section('Sessions', row('Default Agent', textInput({ label: 'Default Agent', placeholder: 'agent name, e.g. architect' })),
         note('New sessions start with claude --agent <name>; the preparation sheet can turn it off per task. Leave empty to start without an agent.')),
       section('Commit Messages', row('Model', textInput({ label: 'Claude Code commit message model', placeholder: 'model name or alias' })),

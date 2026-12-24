@@ -1,15 +1,15 @@
-SCHEME := PiBoard
-PROJECT := PiBoard.xcodeproj
+SCHEME := AgentBoard
+PROJECT := AgentBoard.xcodeproj
 DESTINATION := platform=macOS
 DERIVED_DATA := build/DerivedData
-APP := $(DERIVED_DATA)/Build/Products/Debug/PiBoard.app
+APP := $(DERIVED_DATA)/Build/Products/Debug/AgentBoard.app
 NODE_BIN := Runtime/node/bin/node
 # make ui-test ONLY=MonkeyTests/testClaudeCodeActivityThroughTitleAndHooks runs one UI test.
-UI_TEST_TARGET := PiBoardUITests$(if $(ONLY),/$(ONLY),)
+UI_TEST_TARGET := AgentBoardUITests$(if $(ONLY),/$(ONLY),)
 
 BUNDLED_NODE := $(APP)/Contents/Resources/node/bin/node
 APPICON_SOURCE := Design/appicon-1024-source.png
-APPICON_SET := PiBoard/Resources/Assets.xcassets/AppIcon.appiconset
+APPICON_SET := AgentBoard/Resources/Assets.xcassets/AppIcon.appiconset
 APPICON_PREVIEW := Design/appicon-preview.png
 
 SCREENSHOT_RESULT := build/screenshots.xcresult
@@ -37,7 +37,7 @@ build: generate
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination '$(DESTINATION)' -configuration Debug -skipPackagePluginValidation -derivedDataPath $(DERIVED_DATA) build
 
 test: generate
-	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination '$(DESTINATION)' -configuration Debug -skipPackagePluginValidation -derivedDataPath $(DERIVED_DATA) -only-testing:PiBoardTests test
+	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination '$(DESTINATION)' -configuration Debug -skipPackagePluginValidation -derivedDataPath $(DERIVED_DATA) -only-testing:AgentBoardTests test
 
 ui-test: generate
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination '$(DESTINATION)' -configuration Debug -skipPackagePluginValidation -derivedDataPath $(DERIVED_DATA) -only-testing:$(UI_TEST_TARGET) test
@@ -46,7 +46,7 @@ ui-test: generate
 screenshots: generate
 	rm -rf $(SCREENSHOT_RESULT)
 	@git_path="$$(xcrun --find git)" && test -n "$$git_path" || { echo "git not found by xcrun" >&2; exit 1; }
-	TEST_RUNNER_PIBOARD_README_SCREENSHOTS=1 TEST_RUNNER_PIBOARD_GIT="$$(xcrun --find git)" xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination '$(DESTINATION)' -configuration Debug -skipPackagePluginValidation -derivedDataPath $(DERIVED_DATA) -only-testing:PiBoardUITests/MonkeyTests/testReadmeScreenshots -resultBundlePath $(SCREENSHOT_RESULT) test
+	TEST_RUNNER_AGENTBOARD_README_SCREENSHOTS=1 TEST_RUNNER_AGENTBOARD_GIT="$$(xcrun --find git)" xcodebuild -project $(PROJECT) -scheme $(SCHEME) -destination '$(DESTINATION)' -configuration Debug -skipPackagePluginValidation -derivedDataPath $(DERIVED_DATA) -only-testing:AgentBoardUITests/MonkeyTests/testReadmeScreenshots -resultBundlePath $(SCREENSHOT_RESULT) test
 	scripts/export-screenshots.sh $(SCREENSHOT_RESULT) $(SCREENSHOT_DIR)
 
 # Proves the bundled node runs from the built app with an empty environment.
@@ -55,10 +55,10 @@ verify-bundle:
 	env -i HOME="$$HOME" PATH=/usr/bin:/bin "$(BUNDLED_NODE)" -e 'console.log(process.versions.node)'
 
 run: build
-	-osascript -e 'tell application "PiBoard" to quit' >/dev/null 2>&1
-	@for i in $$(seq 1 15); do pgrep -xq PiBoard || break; sleep 0.2; done
-	-pkill -x PiBoard >/dev/null 2>&1
-	@while pgrep -xq PiBoard; do sleep 0.2; done
+	-osascript -e 'tell application "AgentBoard" to quit' >/dev/null 2>&1
+	@for i in $$(seq 1 15); do pgrep -xq AgentBoard || break; sleep 0.2; done
+	-pkill -x AgentBoard >/dev/null 2>&1
+	@while pgrep -xq AgentBoard; do sleep 0.2; done
 	open "$(APP)"
 
 # Local ad-hoc release; the appcast step is skipped unless SPARKLE_PRIVATE_KEY is set.

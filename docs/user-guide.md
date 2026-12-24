@@ -1,6 +1,6 @@
 # User Guide
 
-PiBoard has no keyboard shortcuts in V1 apart from Find in Terminal (Cmd+F) and the ones you record yourself in Settings > Shortcuts. Every action is a button, a menu item or a context menu item. PiBoard always uses thin scroll bars that appear while scrolling, whatever the macOS "Show scroll bars" setting says.
+AgentBoard has no keyboard shortcuts in V1 apart from Find in Terminal (Cmd+F) and the ones you record yourself in Settings > Shortcuts. Every action is a button, a menu item or a context menu item. AgentBoard always uses thin scroll bars that appear while scrolling, whatever the macOS "Show scroll bars" setting says.
 
 ## Projects
 
@@ -12,15 +12,15 @@ A project is a local folder. Each project has its own board.
 | Add by drop | Drop a folder from Finder onto the sidebar. The New Project sheet opens with that folder filled in. |
 | Edit | Right-click the project > Edit Project..., or Project Options (board header) > Edit Project... Name, folder and default agent can change. |
 | Copy path, Finder | Right-click the project, or the copy and folder icons next to the path in the board header. |
-| Delete | Right-click > Delete Project... Removes the project and its tasks from PiBoard, stops their agents, removes their managed worktrees and deletes their Pi session files. The confirmation lists all of it. Repository files are never touched. |
-| Export | Right-click > Export Project..., or Project Options > Export Project... Writes `<name>.piboard.json`. |
-| Import | Sidebar footer: New Project > Import Project..., or drop a `.piboard.json` file on the sidebar. |
+| Delete | Right-click > Delete Project... Removes the project and its tasks from AgentBoard, stops their agents, removes their managed worktrees and deletes their Pi session files. The confirmation lists all of it. Repository files are never touched. |
+| Export | Right-click > Export Project..., or Project Options > Export Project... Writes `<name>.agentboard.json`. |
+| Import | Sidebar footer: New Project > Import Project..., or drop a `.agentboard.json` file on the sidebar. |
 
 ### Sessions in the sidebar
 
 Each project takes one line: its name and status dots; hover it to see its folder path. Under each project the sidebar lists its In Progress tasks that have a session, in board order, up to 5; "N more" opens the board. Each row shows one status dot, the title and the time since the agent's last activity. Click a row to open its terminal.
 
-Clicking a project shows its board and opens its sessions if they were folded. Clicking it again while its board is on screen folds or opens them, so a double click from a terminal shows the board with the sessions folded. The arrow before a project does the same. PiBoard remembers which projects are folded.
+Clicking a project shows its board and opens its sessions if they were folded. Clicking it again while its board is on screen folds or opens them, so a double click from a terminal shows the board with the sessions folded. The arrow before a project does the same. AgentBoard remembers which projects are folded.
 
 Drag a project up or down to reorder the sidebar, or use Move Up and Move Down in its context menu. New projects go to the bottom. The dots on the project row only count tasks that have no row of their own.
 
@@ -51,7 +51,7 @@ Three columns: Backlog, In Progress, Done. The header shows the project name, pa
 | Card status | Dots before the title: green pulsing while the agent works, grey while Pi is idle at its prompt, blue when it finished while you were away, orange when the agent is waiting for your answer (OpenCode permissions and questions). The badge below reads Working or Idle. An idle Pi shows a small stop button at the bottom right; one click stops it, no confirmation. Each card shows its agent (Pi or OpenCode) as the first badge below the prompt. Below the prompt, the first line of the agent's last message appears once a session exists. |
 | Clear Done | Clear in the Done column header. Asks first, then deletes every Done task of the project like Delete Task does. |
 
-Terminal (toolbar) opens a login shell in the project folder at the bottom of the board. Hiding it keeps the shell running; Close or `exit` ends it. Shells end when the project is deleted or PiBoard quits. It is also available on a task's terminal screen, and View > Toggle Terminal toggles it. It has no default key; set one in Settings > Shortcuts.
+Terminal (toolbar) opens a login shell in the project folder at the bottom of the board. Hiding it keeps the shell running; Close or `exit` ends it. Shells end when the project is deleted or AgentBoard quits. It is also available on a task's terminal screen, and View > Toggle Terminal toggles it. It has no default key; set one in Settings > Shortcuts.
 
 Rules worth knowing:
 
@@ -82,7 +82,7 @@ View > Command Palette... (record a key for it in Settings > Shortcuts) opens a 
 
 ## Agents
 
-PiBoard runs Pi (installed by PiBoard), OpenCode or Claude Code (both installed by you, see Settings > OpenCode and Settings > Claude Code). The project default applies to new tasks; the preparation sheet can override it per task. OpenCode tasks need its background service, which PiBoard starts on demand; their sessions live in OpenCode's own database and are deleted through it. Claude Code tasks run the `claude` binary found at ~/.local/bin/claude or on your shell PATH; sign in once by running `claude` and `/login` in any terminal. Their sessions are the JSONL files under ~/.claude/projects; deleting a task deletes that file. The first launch in a new worktree shows Claude Code's trust question in the terminal; answer it there. A few strings stay Pi-flavoured on purpose: the quit dialog, the orphaned "Pi processes" banner, "Stop the running Pi session" and "Pi needs your input".
+AgentBoard runs Pi (installed by AgentBoard), OpenCode or Claude Code (both installed by you, see Settings > OpenCode and Settings > Claude Code). The project default applies to new tasks; the preparation sheet can override it per task. OpenCode tasks need its background service, which AgentBoard starts on demand; their sessions live in OpenCode's own database and are deleted through it. Claude Code tasks run the `claude` binary found at ~/.local/bin/claude or on your shell PATH; sign in once by running `claude` and `/login` in any terminal. Their sessions are the JSONL files under ~/.claude/projects; deleting a task deletes that file. The first launch in a new worktree shows Claude Code's trust question in the terminal; answer it there. A few strings stay Pi-flavoured on purpose: the quit dialog, the orphaned "Pi processes" banner, "Stop the running Pi session" and "Pi needs your input".
 
 ## Preparation sheet
 
@@ -127,7 +127,7 @@ Migrate starts a new session and opens its terminal. The old session stays on di
 
 Pi tasks can run in a native chat instead of the terminal. The conversation is the same Pi session either way. Chat is off by default: turn on Settings > General > Chat > Enable Chat to get the Terminal | Chat choice. With it off, new sessions open in the terminal and the pickers are hidden; a task already in chat keeps its chat view and its header picker, so it can be switched back.
 
-- Choose it: in the preparation sheet, set Open in to Chat. For Pi, a checkbox "Load this project's .pi extensions and skills" appears; Pi cannot ask for trust in chat, so PiBoard asks here. Trusted resources can run code.
+- Choose it: in the preparation sheet, set Open in to Chat. For Pi, a checkbox "Load this project's .pi extensions and skills" appears; Pi cannot ask for trust in chat, so AgentBoard asks here. Trusted resources can run code.
 - Switch later: the Terminal | Chat picker in the task header (visible with Enable Chat on, and always for a task already in chat) stops the running Pi, then resumes the same session in the other view. A working agent asks for confirmation first. If the old process does not stop, the switch fails with "The running session did not stop." and nothing changes.
 - Read it: your messages and the agent's replies are in order. Each run of thinking and tool steps sits under a "Worked for <time>" header that is open while the agent works and folds when it finishes; click it to reopen. A finished header also shows the time the run ended, for example "Worked for 1m 18s · 14:30", which is when the last step finished (after you reopen a session it is the time of the turn's last message), and hovering a message shows its full date and time. Several headers can appear in one turn.
 - Write: Return sends, Shift+Return adds a line, Escape stops the current run. A message sent during a run is queued and shown as a "Queued" chip above the box. If a send fails, the text and attachments come back into the box.
@@ -153,7 +153,7 @@ Header, left to right:
 - Open In button: click opens the task's working directory in the preferred editor (Settings > General); the arrow lists every installed editor, terminal and Finder. Apps show their own icons.
 - More menu (worktree tasks only): Remove Worktree...
 
-Below the header, a task with a session has one line: the first line of what you last wrote to the agent (person icon), and on the right the agent definition the session runs as (for example "@architect", from Claude Code's `--agent` or a Pi agent extension such as pi-open-agents; absent without one), model, turns, tokens and cost (when the provider reports one). The agent's reply is not repeated there; it is in the terminal below, but the time it arrived is at the far right (for example "14:30", or "Fri 14:30" on an older day); hover it for the full date. It stays empty until the first turn and updates when the agent starts and finishes a turn or exits. Hover your message for a moment to see all of it in a popover; click it to find it in the terminal. The newest occurrence is selected and scrolled into view, and each further click goes one occurrence back. PiBoard first looks for the start of a line as you typed it, then for the same line without paths and links, which agents often show as an attachment. When neither is in the terminal, you hear the alert sound. Full-screen agents such as OpenCode keep their earlier messages to themselves and only draw what fits on screen, so there the click can only find a message that is still visible. Settings > Terminal > Show Your Last Message turns your message off.
+Below the header, a task with a session has one line: the first line of what you last wrote to the agent (person icon), and on the right the agent definition the session runs as (for example "@architect", from Claude Code's `--agent` or a Pi agent extension such as pi-open-agents; absent without one), model, turns, tokens and cost (when the provider reports one). The agent's reply is not repeated there; it is in the terminal below, but the time it arrived is at the far right (for example "14:30", or "Fri 14:30" on an older day); hover it for the full date. It stays empty until the first turn and updates when the agent starts and finishes a turn or exits. Hover your message for a moment to see all of it in a popover; click it to find it in the terminal. The newest occurrence is selected and scrolled into view, and each further click goes one occurrence back. AgentBoard first looks for the start of a line as you typed it, then for the same line without paths and links, which agents often show as an attachment. When neither is in the terminal, you hear the alert sound. Full-screen agents such as OpenCode keep their earlier messages to themselves and only draw what fits on screen, so there the click can only find a message that is still visible. Settings > Terminal > Show Your Last Message turns your message off.
 
 When Pi exits, an overlay shows "Pi exited (code)" with Resume Pi and Back to Board. Opening a task that has a saved session resumes Pi automatically; after Stop Pi or a crash, Resume Pi is a button. If another task already runs Pi in the same working tree, the workspace names it and offers Stop Pi in "<task>" and Resume (asks first while that task is working or waiting for input), Resume Anyway, and Show "<task>" to open the other task. When that task's session ends on its own, the workspace resumes by itself. If the session file is gone, a banner offers Start Fresh..., which opens the preparation sheet so you can review the prompt before a new session starts.
 
@@ -173,9 +173,9 @@ Choose New Worktree in the preparation sheet to run Pi in an isolated checkout.
 
 | Item | Value |
 | --- | --- |
-| Location | `~/Library/Application Support/PiBoard/worktrees/<project-id>/<task-id>/` |
+| Location | `~/Library/Application Support/AgentBoard/worktrees/<project-id>/<task-id>/` |
 | Base | Current `HEAD` of the project |
-| Branch | `piboard/<first 8 chars of task id>-<slug of title>`, slug is ASCII, lowercase, max 40 chars (for example `piboard/1a2b3c4d-fix-login-redirect`) |
+| Branch | `agentboard/<first 8 chars of task id>-<slug of title>`, slug is ASCII, lowercase, max 40 chars (for example `agentboard/1a2b3c4d-fix-login-redirect`) |
 | Command | `git worktree add -b <branch> <path> HEAD` |
 
 - Several worktree tasks of one project can run at the same time.
@@ -204,7 +204,7 @@ A click on a file link in the terminal opens the file in the preferred editor. F
 
 ## Settings
 
-Open from the sidebar footer Settings button or PiBoard > Settings.
+Open from the sidebar footer Settings button or AgentBoard > Settings.
 
 ### General
 
@@ -239,7 +239,7 @@ Font, size, line height, cursor and Option changes apply to running terminals im
 - Record Shortcut: click the button, then press a chord that includes Cmd, Option or Control. The key is stored by its physical position, so it works on any keyboard layout.
 - Actions: Toggle Terminal, New Task, Back to Board, Task Details (opens or closes the sheet for the selected card), Toggle Changes Panel, Stop Pi, Command Palette, Copy Last Reply. Task actions apply to the terminal on screen, otherwise to the selected card.
 - Escape cancels a recording. Clear (the x button) removes the shortcut.
-- Shortcuts work while PiBoard is the active app and take priority over the terminal, so Pi never sees a bound chord.
+- Shortcuts work while AgentBoard is the active app and take priority over the terminal, so Pi never sees a bound chord.
 
 ### Pi Runtime
 
@@ -251,32 +251,32 @@ Font, size, line height, cursor and Option changes apply to running terminals im
 - User Environment: `~/.pi/agent` shown as Detected or Not found, with Open Folder, and Update Extensions.
 - Commit Messages (applies when Pi is selected in General): Model (`provider/model`, empty lets Pi choose) and Extensions (one path per line, loaded on top of `--no-extensions`). Set the extension path when your provider comes from an extension package such as `pi-claude-bridge` (`~/.pi/agent/npm/node_modules/pi-claude-bridge/src/index.ts`), otherwise message generation fails with "No API key found for the selected model".
 
-PiBoard keeps the newest 3 installed versions and deletes older ones after an install. A runtime change affects new launches only. Tasks that used PiG now run as Pi; their sessions are kept.
+AgentBoard keeps the newest 3 installed versions and deletes older ones after an install. A runtime change affects new launches only. Tasks that used PiG now run as Pi; their sessions are kept.
 
 ### OpenCode
 
-The Enabled toggle at the top decides whether the agent is offered in the preparation and project pickers; off greys it out there, existing tasks keep their agent. Shows whether OpenCode is installed, its version and the executable PiBoard found (~/.opencode/bin/opencode or your shell PATH). The Executable path field overrides that: empty means auto-detect, a set path is used without fallback. Install (after a confirmation, runs the official installer in a terminal sheet) appears when OpenCode is missing, and Update (`opencode upgrade`) when it is found.
+The Enabled toggle at the top decides whether the agent is offered in the preparation and project pickers; off greys it out there, existing tasks keep their agent. Shows whether OpenCode is installed, its version and the executable AgentBoard found (~/.opencode/bin/opencode or your shell PATH). The Executable path field overrides that: empty means auto-detect, a set path is used without fallback. Install (after a confirmation, runs the official installer in a terminal sheet) appears when OpenCode is missing, and Update (`opencode upgrade`) when it is found.
 
 ### Claude Code
 
-The Enabled toggle at the top decides whether the agent is offered in the preparation and project pickers; off greys it out there, existing tasks keep their agent. Shows whether Claude Code is installed, its version, the executable PiBoard found (~/.local/bin/claude or your shell PATH) and the login state from `claude auth status`. The Executable path field overrides the lookup: empty means auto-detect, a set path is used without fallback. Refresh re-checks. Install (after a confirmation, runs the official installer in a terminal sheet) appears when Claude Code is missing, and Update (`claude update`) when it is found. PiBoard does not sign in to Claude Code. Working and Idle come from the terminal title; Needs input comes from Claude Code hooks that PiBoard adds for its own launches (no changes to your ~/.claude/settings.json). The Commit Messages Model field (a model name or alias, empty lets Claude Code choose) applies when Claude Code is selected in General. Default Agent (under Sessions) names an agent from ~/.claude/agents or the project's .claude/agents; new Claude Code sessions then start with `claude --agent <name>`, and the preparation and migration sheets show a "Start with agent <name>" checkbox to start a task without it. The sheet warns when no such agent file exists in either folder (built-in and plugin agents also trigger the warning; start anyway if you know the name), because Claude Code exits at once on an unknown agent. A resumed session keeps the agent it was started with. Empty means no agent and no checkbox.
+The Enabled toggle at the top decides whether the agent is offered in the preparation and project pickers; off greys it out there, existing tasks keep their agent. Shows whether Claude Code is installed, its version, the executable AgentBoard found (~/.local/bin/claude or your shell PATH) and the login state from `claude auth status`. The Executable path field overrides the lookup: empty means auto-detect, a set path is used without fallback. Refresh re-checks. Install (after a confirmation, runs the official installer in a terminal sheet) appears when Claude Code is missing, and Update (`claude update`) when it is found. AgentBoard does not sign in to Claude Code. Working and Idle come from the terminal title; Needs input comes from Claude Code hooks that AgentBoard adds for its own launches (no changes to your ~/.claude/settings.json). The Commit Messages Model field (a model name or alias, empty lets Claude Code choose) applies when Claude Code is selected in General. Default Agent (under Sessions) names an agent from ~/.claude/agents or the project's .claude/agents; new Claude Code sessions then start with `claude --agent <name>`, and the preparation and migration sheets show a "Start with agent <name>" checkbox to start a task without it. The sheet warns when no such agent file exists in either folder (built-in and plugin agents also trigger the warning; start anyway if you know the name), because Claude Code exits at once on an unknown agent. A resumed session keeps the agent it was started with. Empty means no agent and no checkbox.
 
 ## FAQ
 
-**Why does PiBoard never move a task to Done?**
-Pi exiting says nothing about whether the work is right. Done is a human decision by design (spec section 2). PiBoard does not guess when Pi is waiting for input either.
+**Why does AgentBoard never move a task to Done?**
+Pi exiting says nothing about whether the work is right. Done is a human decision by design (spec section 2). AgentBoard does not guess when Pi is waiting for input either.
 
 **Where are Pi sessions stored?**
-Where Pi stores them: `~/.pi/agent/sessions/`, grouped by working directory. PiBoard stores only the session UUID in `tasks.pi_session_id`. It reads that folder to check that a session exists before resuming, and it deletes a session file only when you delete the task, clear Done or delete the project, after the confirmation says so. It also reads them to show the session summary on the card and in Task Details. It never writes or modifies session files.
+Where Pi stores them: `~/.pi/agent/sessions/`, grouped by working directory. AgentBoard stores only the session UUID in `tasks.pi_session_id`. It reads that folder to check that a session exists before resuming, and it deletes a session file only when you delete the task, clear Done or delete the project, after the confirmation says so. It also reads them to show the session summary on the card and in Task Details. It never writes or modifies session files.
 
 **How do I resume after quitting or restarting the Mac?**
 Quitting stops running sessions (after a confirmation). Tasks stay In Progress. Open the task (double-click or Prepare and Start Pi...) and it resumes its saved session. Resume Pi is only needed after Stop Pi or a crash. Worktree tasks resume only if their worktree still exists.
 
-**macOS says it cannot verify PiBoard on first launch.**
+**macOS says it cannot verify AgentBoard on first launch.**
 Releases are ad-hoc signed, not notarized. Allow it once; see [Install](../README.md#install). Updates installed through Sparkle do not ask again.
 
-**Does PiBoard change my Pi configuration?**
+**Does AgentBoard change my Pi configuration?**
 No. It does not set `PI_CODING_AGENT_DIR` and never changes your configuration under `~/.pi/agent`. The only thing it removes there is the session file of a task you delete. Auth, settings, skills, extensions and trust decisions are shared with Pi in your normal terminal.
 
 **My shell PATH or variables are missing inside Pi.**
-PiBoard asks your login shell for its environment once at startup (`$SHELL -l -i`) and hands that to Pi, Git and npm, so `PATH` entries and variables from `~/.zshrc` are normally present. If the shell does not answer within 3 seconds, PiBoard falls back to the environment launchd gives GUI apps, which has only the system `PATH`. Check that your shell startup files do not block on input.
+AgentBoard asks your login shell for its environment once at startup (`$SHELL -l -i`) and hands that to Pi, Git and npm, so `PATH` entries and variables from `~/.zshrc` are normally present. If the shell does not answer within 3 seconds, AgentBoard falls back to the environment launchd gives GUI apps, which has only the system `PATH`. Check that your shell startup files do not block on input.

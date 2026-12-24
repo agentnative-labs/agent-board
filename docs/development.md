@@ -16,11 +16,11 @@ Apple Silicon only. `ARCHS` is `arm64` because the bundled Node binary is arm64.
 
 ## xcodegen workflow
 
-`project.yml` is the source of truth. `PiBoard.xcodeproj`, `PiBoard/Resources/Info.plist` and `PiBoard/Resources/PiBoard.entitlements` are generated and gitignored.
+`project.yml` is the source of truth. `AgentBoard.xcodeproj`, `AgentBoard/Resources/Info.plist` and `AgentBoard/Resources/AgentBoard.entitlements` are generated and gitignored.
 
 - Never edit the Xcode project directly; change `project.yml` and run `make generate`.
-- New Swift files under `PiBoard/` or `PiBoardTests/` are picked up by the next `make generate`.
-- Info.plist keys (`SUFeedURL`, `SUPublicEDKey`, versions) live under `targets.PiBoard.info.properties` in `project.yml`.
+- New Swift files under `AgentBoard/` or `AgentBoardTests/` are picked up by the next `make generate`.
+- Info.plist keys (`SUFeedURL`, `SUPublicEDKey`, versions) live under `targets.AgentBoard.info.properties` in `project.yml`.
 - Swift packages: SwiftTerm (`exactVersion: 1.20.0`) and Sparkle (`exactVersion: 2.10.0`). Package versions are pinned exactly in `project.yml`; upgrading a package means bumping that pin deliberately and running `make test`.
 
 ### Bundled Node
@@ -33,35 +33,35 @@ To bump Node: change `NODE_VERSION` and both SHA-256 values in the script, delet
 
 | Path | Purpose |
 | --- | --- |
-| `PiBoard/App` | Composition root (`AppEnvironment`), `BoardModel`, window, app delegate, paths, preferences |
-| `PiBoard/Domain` | Value types and pure logic: tasks, statuses, ordering, export format, versions |
-| `PiBoard/Persistence` | SQLite wrapper, repositories, numbered migrations |
-| `PiBoard/Services` | PTY sessions, Pi process and runtime management, Git, worktrees, external apps, updates |
-| `PiBoard/Features` | SwiftUI screens: Board, Preparation, Projects, Settings, TaskDetail, Terminal |
-| `PiBoard/Shared` | Reusable components and utilities (logging) |
-| `PiBoard/Resources` | Asset catalog; generated Info.plist and entitlements |
-| `PiBoardTests` | Swift Testing suites |
+| `AgentBoard/App` | Composition root (`AppEnvironment`), `BoardModel`, window, app delegate, paths, preferences |
+| `AgentBoard/Domain` | Value types and pure logic: tasks, statuses, ordering, export format, versions |
+| `AgentBoard/Persistence` | SQLite wrapper, repositories, numbered migrations |
+| `AgentBoard/Services` | PTY sessions, Pi process and runtime management, Git, worktrees, external apps, updates |
+| `AgentBoard/Features` | SwiftUI screens: Board, Preparation, Projects, Settings, TaskDetail, Terminal |
+| `AgentBoard/Shared` | Reusable components and utilities (logging) |
+| `AgentBoard/Resources` | Asset catalog; generated Info.plist and entitlements |
+| `AgentBoardTests` | Swift Testing suites |
 | `scripts` | `fetch-node.sh`, `release.sh`, `make-appicon.swift` |
 | `Design` | App icon source and preview |
 | `Runtime` | Downloaded Node runtime (gitignored) |
 | `docs` | Documentation |
 | `.github/workflows` | Release workflow |
 
-## Running PiBoard's Pi from a terminal
+## Running AgentBoard's Pi from a terminal
 
-The Pi that PiBoard installs is a normal Pi; nothing stops you from using it outside the app, for example to resume a task's session in your own terminal. This shell function runs the active version with the bundled Node, so it needs no global Node or Pi install:
+The Pi that AgentBoard installs is a normal Pi; nothing stops you from using it outside the app, for example to resume a task's session in your own terminal. This shell function runs the active version with the bundled Node, so it needs no global Node or Pi install:
 
 ```sh
 pi() {
-  local root="$HOME/Library/Application Support/PiBoard/runtime/pi"
+  local root="$HOME/Library/Application Support/AgentBoard/runtime/pi"
   local ver
   ver="$(jq -r .activeVersion "$root/current.json")"
-  /Applications/PiBoard.app/Contents/Resources/node/bin/node \
+  /Applications/AgentBoard.app/Contents/Resources/node/bin/node \
     "$root/versions/$ver/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js" "$@"
 }
 ```
 
-It needs `jq` and PiBoard installed in `/Applications`. The version follows whatever is active in Settings > Pi Runtime, including after an update or rollback.
+It needs `jq` and AgentBoard installed in `/Applications`. The version follows whatever is active in Settings > Pi Runtime, including after an update or rollback.
 
 ## Makefile targets
 
@@ -70,13 +70,13 @@ It needs `jq` and PiBoard installed in `/Applications`. The version follows what
 | `make fetch-node` | Runs `scripts/fetch-node.sh` |
 | `make generate` | Fetches Node if missing, then `xcodegen generate` |
 | `make build` | Generate, then Debug build into `build/DerivedData` |
-| `make test` | Generate, then run `PiBoardTests` |
-| `make run` | Build, quit any running PiBoard (gracefully, then `pkill`), open the Debug app |
+| `make test` | Generate, then run `AgentBoardTests` |
+| `make run` | Build, quit any running AgentBoard (gracefully, then `pkill`), open the Debug app |
 | `make screenshots` | Regenerate the README images in `docs/images` from demo data (see Screenshots) |
 | `make verify-bundle` | Runs the bundled `node --version` from the built app, also with an empty environment |
 | `make appicon` | Regenerates `AppIcon.appiconset` and `Design/appicon-preview.png` from `Design/appicon-1024-source.png` |
 | `make release-dry-run` | Ad-hoc signed `0.0.0` beta zip in `build/release` (see [RELEASING.md](RELEASING.md)) |
-| `make clean` | Deletes `PiBoard.xcodeproj` and `build/` |
+| `make clean` | Deletes `AgentBoard.xcodeproj` and `build/` |
 
 ## Coding conventions
 
@@ -93,29 +93,29 @@ These are the conventions the codebase follows. Match them in new code.
 
 ## Diagnostics
 
-Loggers live in `PiBoard/Shared/Utilities/Diagnostics.swift` (subsystem `dev.piboard`, categories `ui`, `git`, `runtime`, `process`). Log identifiers and paths with `privacy: .public`; never log prompt text or credentials.
+Loggers live in `AgentBoard/Shared/Utilities/Diagnostics.swift` (subsystem `dev.agentnative-labs.agentboard`, categories `ui`, `git`, `runtime`, `process`). Log identifiers and paths with `privacy: .public`; never log prompt text or credentials.
 
 ```sh
-log show --predicate 'subsystem == "dev.piboard"' --info --last 30m
-log stream --predicate 'subsystem == "dev.piboard"' --info
+log show --predicate 'subsystem == "dev.agentnative-labs.agentboard"' --info --last 30m
+log stream --predicate 'subsystem == "dev.agentnative-labs.agentboard"' --info
 ```
 
 ### Troubleshooting a UI freeze
 
 The `ui` category exists so a frozen window can be explained after the fact. Work from cheap to expensive:
 
-1. **Logs.** `log show --predicate 'subsystem == "dev.piboard" AND category == "ui"' --last 1d`. The `ui` category logs at notice level, which macOS persists, so this also works after the app was quit; the other categories are info level and need `--info` while the process is still alive. The last events (sheet presented, terminal attach, task details dismiss, close terminal) show what the UI was doing. Terminal attach and detach lines include frame, bounds and first responder.
+1. **Logs.** `log show --predicate 'subsystem == "dev.agentnative-labs.agentboard" AND category == "ui"' --last 1d`. The `ui` category logs at notice level, which macOS persists, so this also works after the app was quit; the other categories are info level and need `--info` while the process is still alive. The last events (sheet presented, terminal attach, task details dismiss, close terminal) show what the UI was doing. Terminal attach and detach lines include frame, bounds and first responder.
 2. **Sample.** While the window is frozen, before quitting:
 
    ```sh
-   sample PiBoard 5 -file /tmp/piboard-sample.txt
+   sample AgentBoard 5 -file /tmp/agentboard-sample.txt
    ```
 
    Read the main thread (Thread 0 / `com.apple.main-thread`) call graph. A spin in SwiftUI layout, AttributeGraph or `NSHostingView` points at a view update loop; a stack inside `waitpid`, `read` or `queue.sync` points at blocking work on the main actor. A main thread idle in the run loop while clicks are dead points at a stuck presentation or gesture in the hosting view; step 3 tells which.
 3. **lldb.** For the AppKit side of a dead-clicks window (a modal session, an attached sheet, or a first responder that should not be there), and for a live stack:
 
    ```sh
-   lldb -p "$(pgrep -x PiBoard)" \
+   lldb -p "$(pgrep -x AgentBoard)" \
      -o 'expr -l objc -O -- [NSApp modalWindow]' \
      -o 'expr -l objc -O -- [[NSApp keyWindow] attachedSheet]' \
      -o 'expr -l objc -O -- [[NSApp keyWindow] firstResponder]' \
@@ -137,13 +137,13 @@ The README images live in `docs/images/` as PNG (`board.png`, `terminal.png`, `p
 make screenshots
 ```
 
-It runs `MonkeyTests.testReadmeScreenshots` (skipped in a plain `make ui-test`) with the UI test setup: the sample projects in an in-memory database, everything on disk in a temporary folder, no network. Before launch the test turns the sample project folders into small Git repositories with a few uncommitted changes (`PiBoardUITests/DemoRepositories.swift`), and Pi is replaced by `PiBoardUITests/FakePiDemo.swift`, which prints one scripted turn and writes a matching session file, so the info line, the card's last message and the Changes panel have content. The test saves the window after launch (preparation sheet), in the session's terminal with the Changes panel open, and on the board. `scripts/export-screenshots.sh` copies them out of `build/screenshots.xcresult` and scales them to 2000 pixels on the long side.
+It runs `MonkeyTests.testReadmeScreenshots` (skipped in a plain `make ui-test`) with the UI test setup: the sample projects in an in-memory database, everything on disk in a temporary folder, no network. Before launch the test turns the sample project folders into small Git repositories with a few uncommitted changes (`AgentBoardUITests/DemoRepositories.swift`), and Pi is replaced by `AgentBoardUITests/FakePiDemo.swift`, which prints one scripted turn and writes a matching session file, so the info line, the card's last message and the Changes panel have content. The test saves the window after launch (preparation sheet), in the session's terminal with the Changes panel open, and on the board. `scripts/export-screenshots.sh` copies them out of `build/screenshots.xcresult` and scales them to 2000 pixels on the long side.
 
 Nothing in the images comes from your machine: no real projects, prompts, Pi settings or Git configuration. The terminal content is a stand-in, not real agent output. The UI test runner is sandboxed and cannot run the `/usr/bin/git` shim, so the target passes the real binary from `xcrun --find git`.
 
 ## Adding a migration
 
-1. Create `PiBoard/Persistence/Migrations/Migration00N_<Name>.swift`:
+1. Create `AgentBoard/Persistence/Migrations/Migration00N_<Name>.swift`:
 
    ```swift
    enum Migration003_AddTaskColor {
@@ -166,7 +166,7 @@ Each migration runs in its own transaction together with the `user_version` bump
 
 ## Adding a setting
 
-1. Add a case to `SettingKey` in `PiBoard/Persistence/SettingsRepository.swift` with a snake_case raw value. The raw value is stored in the `settings` table, so never rename it.
+1. Add a case to `SettingKey` in `AgentBoard/Persistence/SettingsRepository.swift` with a snake_case raw value. The raw value is stored in the `settings` table, so never rename it.
 2. Add a named default (a `static let` on the owning type, such as `TerminalScrollback.defaultLines`).
 3. Add a property to `AppPreferences` with a `didSet` that skips unchanged values and writes through `settingsRepository`, and load it in `init` with the default as fallback. Clamp or validate stored values on load.
 4. If the setting changes live terminals, read it in `AppEnvironment.observeTerminalPreferences` and apply it in `PTYSession.apply`.

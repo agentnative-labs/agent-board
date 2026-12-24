@@ -93,13 +93,13 @@ a:hover { text-decoration: underline; }
 .nav { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-weight: 600; }
 .brand:hover { text-decoration: none; }
-.brand img { width: 28px; height: 28px; border-radius: 7px; }
+.brand img { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--sep); box-sizing: border-box; }
 .nav-links { display: flex; gap: 22px; font-size: 15px; }
 .nav-links a { color: var(--text-2); }
 .nav-links a:hover { color: var(--text); text-decoration: none; }
 
 .hero { text-align: center; padding: 48px 0 40px; }
-.hero-icon { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); }
+.hero-icon { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); border: 1px solid var(--sep); box-sizing: border-box; }
 .hero h1 { margin: 22px 0 10px; font-size: clamp(34px, 6vw, 52px); line-height: 1.08; letter-spacing: -0.02em; }
 .hero .tagline { margin: 0 auto; max-width: 34em; color: var(--text-2); font-size: clamp(17px, 2.4vw, 20px); }
 .cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; }
@@ -138,7 +138,7 @@ a:hover { text-decoration: underline; }
 .shot-grid { display: grid; gap: 28px; }
 .shot { margin: 0; }
 .shot img {
-  display: block; width: 100%; height: auto; aspect-ratio: 2000 / 1164;
+  display: block; width: 100%; height: auto; aspect-ratio: 2000 / 1250;
   border-radius: 12px; border: 1px solid var(--sep); background: var(--window);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
 }

@@ -20,7 +20,7 @@ BUILD_DIR_NAME="build"
 SITE_SOURCE_DIR="${SITE_SOURCE_DIR:-$REPO_ROOT/site}"
 SITE_REQUIRE_CHANGELOG="${SITE_REQUIRE_CHANGELOG:-0}"
 # Used for the stub's link when neither GITHUB_REPOSITORY nor gh can name the repo; matches release.sh.
-FALLBACK_GITHUB_REPO="semiherdogan/piboard"
+FALLBACK_GITHUB_REPO="agentnative-labs/agent-board"
 CHANGELOG_DIR="changelog"
 CHANGELOG_TEMPLATE="$CHANGELOG_DIR/template.html"
 CHANGELOG_PAGE="$CHANGELOG_DIR/index.html"

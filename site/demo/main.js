@@ -22,7 +22,7 @@ if (root) {
   const titlebar = h('div', { class: 'titlebar' },
     h('div', { class: 'lights', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
     toggle,
-    h('div', { class: 'titlebar-title', 'aria-hidden': 'true' }, 'PiBoard'));
+    h('div', { class: 'titlebar-title', 'aria-hidden': 'true' }, 'AgentBoard'));
   const app = h('div', { class: 'app' });
   const main = h('main', { class: 'main' });
   const layer = h('div', { class: 'overlay-layer' });

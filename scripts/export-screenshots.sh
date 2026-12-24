@@ -11,7 +11,7 @@ usage() {
 [[ $# -eq 2 ]] || usage
 RESULT="$1"
 OUTPUT_DIR="$2"
-# Must match screenshotAttachmentPrefix in PiBoardUITests/MonkeyTests.swift.
+# Must match screenshotAttachmentPrefix in AgentBoardUITests/MonkeyTests.swift.
 PREFIX="readme-"
 # Longest side in pixels; the window is captured at Retina scale.
 MAX_SIDE=2000

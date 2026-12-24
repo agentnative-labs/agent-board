@@ -1,4 +1,4 @@
-# PiBoard V1 Technical Spec (original)
+# AgentBoard V1 Technical Spec (original)
 
 This is a Markdown conversion of the original V1 technical spec, `PiBoard_v1_project.docx`, written in Turkish. The text below is kept in Turkish as in the source. The docx itself was removed from the working tree in commit `2f4e6d3`; read it with `git show 2f4e6d3^:PiBoard_v1_project.docx > /tmp/spec.docx`.
 
@@ -18,7 +18,7 @@ Other differences are listed in [architecture.md](architecture.md) where they ma
 
 ---
 
-# PiBoard
+# AgentBoard
 
 **V1 Teknik Proje Dokümanı**
 
@@ -32,17 +32,17 @@ Durum: V1 scope freeze / implementasyona hazır taslak
 
 ## 1. Yönetici Özeti
 
-PiBoard, proje bazlı çalışan native bir macOS uygulamasıdır. Kullanıcı projelerini yerel klasör path'leriyle tanımlar, her proje için bağımsız bir Kanban board kullanır ve task'ları Backlog, In Progress ve Done kolonları arasında yönetir. Bir task In Progress'e alındığında Pi otomatik başlamaz. Önce task prompt'u düzenlenebilir bir hazırlık ekranında açılır. Kullanıcı current working tree veya izole bir Git worktree seçer ve ardından Pi session'ını başlatır.
+AgentBoard, proje bazlı çalışan native bir macOS uygulamasıdır. Kullanıcı projelerini yerel klasör path'leriyle tanımlar, her proje için bağımsız bir Kanban board kullanır ve task'ları Backlog, In Progress ve Done kolonları arasında yönetir. Bir task In Progress'e alındığında Pi otomatik başlamaz. Önce task prompt'u düzenlenebilir bir hazırlık ekranında açılır. Kullanıcı current working tree veya izole bir Git worktree seçer ve ardından Pi session'ını başlatır.
 
-PiBoard ayrı bir chat arayüzü üretmez. Pi'nin interaktif terminal arayüzü gerçek bir PTY üzerinden uygulamanın içine gömülür. Kullanıcı agent çıktısını izleyebilir, istediği anda terminale yazabilir ve aynı Pi session'ını daha sonra devam ettirebilir. Done durumu hiçbir zaman agent tarafından otomatik verilmez; son karar kullanıcıya aittir.
+AgentBoard ayrı bir chat arayüzü üretmez. Pi'nin interaktif terminal arayüzü gerçek bir PTY üzerinden uygulamanın içine gömülür. Kullanıcı agent çıktısını izleyebilir, istediği anda terminale yazabilir ve aynı Pi session'ını daha sonra devam ettirebilir. Done durumu hiçbir zaman agent tarafından otomatik verilmez; son karar kullanıcıya aittir.
 
 ## 2. Ürün İlkeleri ve V1 Sınırı
 
 - Project birinci sınıf entity'dir. Project değişince board ve task listesi tamamen değişir.
 - Workflow state ile process state ayrıdır. In Progress, Pi'nin çalışıyor olduğu anlamına gelmez.
-- PiBoard Pi'nin yerine geçmez. Pi'yi başlatır, bağlamını yönetir ve terminalini sunar.
-- Pi session history PiBoard tarafından kopyalanmaz. Pi kendi session formatının source of truth'udur.
-- Kullanıcının `~/.pi/agent` alanı PiBoard tarafından sahiplenilmez veya taşınmaz.
+- AgentBoard Pi'nin yerine geçmez. Pi'yi başlatır, bağlamını yönetir ve terminalini sunar.
+- Pi session history AgentBoard tarafından kopyalanmaz. Pi kendi session formatının source of truth'udur.
+- Kullanıcının `~/.pi/agent` alanı AgentBoard tarafından sahiplenilmez veya taşınmaz.
 - Done insan kararıdır. Agent exit olduğunda task otomatik Done olmaz.
 - Git operasyonları V1'de minimum tutulur. Worktree yaratılır, ancak merge/rebase/cherry-pick UI yapılmaz.
 - Sadece güncel macOS hedeflenir. Eski macOS compatibility için UI veya mimari taviz verilmez.
@@ -66,7 +66,7 @@ Project seç
 ## 4. Bilgi Mimarisi
 
 ```
-PiBoard
+AgentBoard
 ├── Projects
 │   └── Project Board
 │       ├── Backlog
@@ -95,31 +95,31 @@ PiBoard
 
 ## 6. Pi Entegrasyonu: Doğrulanmış Davranışlar
 
-Pi CLI güncel kaynaklarında interactive mode, session persistence, project trust, package update ve resource discovery için PiBoard'un ihtiyaç duyduğu primitive'leri sağlıyor. V1 aşağıdaki davranışlara dayanır.
+Pi CLI güncel kaynaklarında interactive mode, session persistence, project trust, package update ve resource discovery için AgentBoard'un ihtiyaç duyduğu primitive'leri sağlıyor. V1 aşağıdaki davranışlara dayanır.
 
-| Konu | Doğrulanan davranış | PiBoard kararı |
+| Konu | Doğrulanan davranış | AgentBoard kararı |
 | --- | --- | --- |
-| Node | Pi Node.js 22.19+ gerektiriyor. | Node PiBoard ile bundle edilir. |
-| Yeni session | `--session-id <id>` exact project session ID kullanır, yoksa oluşturabilir. | PiBoard UUID üretir ve task'a launch öncesi kaydeder. |
+| Node | Pi Node.js 22.19+ gerektiriyor. | Node AgentBoard ile bundle edilir. |
+| Yeni session | `--session-id <id>` exact project session ID kullanır, yoksa oluşturabilir. | AgentBoard UUID üretir ve task'a launch öncesi kaydeder. |
 | Resume | `--session <path\|id>` belirli session'ı açar. `-r` picker açar. | Otomatik resume için `-r` kullanılmaz. |
 | Session storage | Varsayılan `~/.pi/agent/sessions` altında cwd bazlıdır. | Varsayılan Pi session storage korunur. |
-| Global config | `PI_CODING_AGENT_DIR` varsayılanı `~/.pi/agent`. | PiBoard override etmez. |
+| Global config | `PI_CODING_AGENT_DIR` varsayılanı `~/.pi/agent`. | AgentBoard override etmez. |
 | Project config | `.pi/settings.json` ve project resources desteklenir. | Pi'nin kendi discovery ve trust sistemi kullanılır. |
-| Skills/extensions | Global ve project kaynakları Pi settings/resource sistemiyle yüklenir. | V1'de PiBoard manager yazılmaz. |
+| Skills/extensions | Global ve project kaynakları Pi settings/resource sistemiyle yüklenir. | V1'de AgentBoard manager yazılmaz. |
 | Update | Pi update/package mekanizması mevcut. | V1 runtime manager atomik version install/rollback yapar. |
 
 ## 7. Runtime Dağıtım Stratejisi
 
-V1'de Node uygulamanın içine gömülür. Pi ise uygulama bundle'ının içine sabitlenmez. PiBoard, Application Support altında versioned bir Pi installation yönetir. Böylece Pi güncellemesi için App Store veya PiBoard release'i beklemek gerekmez.
+V1'de Node uygulamanın içine gömülür. Pi ise uygulama bundle'ının içine sabitlenmez. AgentBoard, Application Support altında versioned bir Pi installation yönetir. Böylece Pi güncellemesi için App Store veya AgentBoard release'i beklemek gerekmez.
 
 ```
-PiBoard.app/
+AgentBoard.app/
 └── Contents/Resources/runtime/
     ├── node/bin/node
     └── npm/...
 
-~/Library/Application Support/PiBoard/
-├── piboard.sqlite
+~/Library/Application Support/AgentBoard/
+├── agentboard.sqlite
 ├── runtime/
 │   └── pi/
 │       ├── versions/
@@ -129,7 +129,7 @@ PiBoard.app/
 └── worktrees/
 ```
 
-Önerilen update mekanizması Pi'nin kendi executable'ını in-place değiştirmesine dayanmaz. PiBoard yeni Pi paketini yeni bir version directory'ye kurar, doğrular ve yalnızca başarılıysa current pointer'ını değiştirir. Bu yaklaşım custom npm prefix self-update edge case'lerini ve signed app bundle'a yazma sorunlarını ortadan kaldırır.
+Önerilen update mekanizması Pi'nin kendi executable'ını in-place değiştirmesine dayanmaz. AgentBoard yeni Pi paketini yeni bir version directory'ye kurar, doğrular ve yalnızca başarılıysa current pointer'ını değiştirir. Bu yaklaşım custom npm prefix self-update edge case'lerini ve signed app bundle'a yazma sorunlarını ortadan kaldırır.
 
 - **Install:** bundled Node/npm ile `@earendil-works/pi-coding-agent`'ın hedef versiyonunu version directory'ye kur.
 - **Verify:** `pi --version` çalıştır, exit code ve beklenen version'ı doğrula.
@@ -139,7 +139,7 @@ PiBoard.app/
 
 ## 8. ~/.pi ve Project Resource Politikası
 
-PiBoard, `PI_CODING_AGENT_DIR` değerini değiştirmemelidir. Böylece normal terminalden çalıştırılan Pi ile PiBoard içinden çalıştırılan Pi aynı global config, auth, skills, extensions, prompts ve trust kararlarını kullanır.
+AgentBoard, `PI_CODING_AGENT_DIR` değerini değiştirmemelidir. Böylece normal terminalden çalıştırılan Pi ile AgentBoard içinden çalıştırılan Pi aynı global config, auth, skills, extensions, prompts ve trust kararlarını kullanır.
 
 ```
 ~/.pi/agent/
@@ -158,7 +158,7 @@ PiBoard, `PI_CODING_AGENT_DIR` değerini değiştirmemelidir. Böylece normal te
 └── ...
 ```
 
-Project-local protected resources için Pi'nin trust prompt'u korunur. PiBoard bu kararı bypass etmemelidir. Kullanıcı terminal içinde Pi'nin native trust akışını görür. Bu, PiBoard'un güvenlik modelini Pi'nin davranışından koparmamasını sağlar.
+Project-local protected resources için Pi'nin trust prompt'u korunur. AgentBoard bu kararı bypass etmemelidir. Kullanıcı terminal içinde Pi'nin native trust akışını görür. Bu, AgentBoard'un güvenlik modelini Pi'nin davranışından koparmamasını sağlar.
 
 ## 9. Domain Model
 
@@ -316,21 +316,21 @@ Worktree V1'de opt-in izolasyon mekanizmasıdır. Base mevcut HEAD'dir. Kullanı
 Project repo
   HEAD
    |
-   +--> git worktree add -b piboard/<task-id-short>-<slug> <managed-path> HEAD
+   +--> git worktree add -b agentboard/<task-id-short>-<slug> <managed-path> HEAD
           |
           +--> Pi cwd = <managed-path>
 ```
 
-- Managed path: `~/Library/Application Support/PiBoard/worktrees/<project-id>/<task-id>/`
+- Managed path: `~/Library/Application Support/AgentBoard/worktrees/<project-id>/<task-id>/`
 - Branch name deterministic ve çakışmaya dayanıklı olmalı.
 - Worktree yaratma başarısızsa task In Progress kalır, Pi başlamaz.
 - Done olmak worktree'yi otomatik silmez.
 - V1'de Remove Worktree explicit aksiyondur ve dirty worktree için hard warning verir.
-- Merge/rebase/cherry-pick kullanıcı veya Pi tarafından yapılır; PiBoard Git merge UI sağlamaz.
+- Merge/rebase/cherry-pick kullanıcı veya Pi tarafından yapılır; AgentBoard Git merge UI sağlamaz.
 
 ## 18. Pi Session Lifecycle
 
-PiBoard ilk launch'tan önce UUID üretir ve `task.pi_session_id` alanını SQLite'a yazar. Böylece app launch ile DB write arasında crash olsa bile session kimliği deterministiktir.
+AgentBoard ilk launch'tan önce UUID üretir ve `task.pi_session_id` alanını SQLite'a yazar. Böylece app launch ile DB write arasında crash olsa bile session kimliği deterministiktir.
 
 ```
 FIRST START
@@ -382,7 +382,7 @@ Pi interaktif TUI olduğu için stdout pipe yeterli değildir. Child process ger
 
 ## 21. App Kapanışı ve Crash Recovery
 
-V1'de PiBoard background daemon değildir. Normal app quit sırasında aktif Pi process'leri kullanıcıya toplu confirmation sonrası terminate edilir. Force quit/crash durumunda process ownership davranışı PTY implementation'a bağlı olarak test edilmelidir; V1 hedefi orphan process bırakmamaktır.
+V1'de AgentBoard background daemon değildir. Normal app quit sırasında aktif Pi process'leri kullanıcıya toplu confirmation sonrası terminate edilir. Force quit/crash durumunda process ownership davranışı PTY implementation'a bağlı olarak test edilmelidir; V1 hedefi orphan process bırakmamaktır.
 
 - DB'deki workflow state değiştirilmez.
 - App yeniden açıldığında In Progress task'lar Pi Running varsayılmaz.
@@ -520,11 +520,11 @@ Terminal focus olduğunda app-level shortcuts Pi/TUI keybindings ile çakışmam
 
 ## 29. Güvenlik ve Sandbox Kararları
 
-Pi kullanıcı yetkileriyle filesystem, process ve network erişimine sahip olabilir. Pi'nin kendi dokümantasyonu built-in permission sandbox sunmadığını belirtir. PiBoard V1 bunu gizlememeli veya sahte bir güvenlik sınırı izlenimi vermemelidir.
+Pi kullanıcı yetkileriyle filesystem, process ve network erişimine sahip olabilir. Pi'nin kendi dokümantasyonu built-in permission sandbox sunmadığını belirtir. AgentBoard V1 bunu gizlememeli veya sahte bir güvenlik sınırı izlenimi vermemelidir.
 
 - Pi child process kullanıcı yetkileriyle çalışır.
 - Project trust Pi'nin native mekanizmasına bırakılır.
-- PiBoard `auth.json` veya provider credential içeriklerini parse etmez.
+- AgentBoard `auth.json` veya provider credential içeriklerini parse etmez.
 - Export project dosyası Pi transcript veya credential içermez.
 - Runtime download/install bütünlüğü için mümkün olduğunda package/version doğrulaması yapılır.
 - App Sandbox seçimi PTY, child process, arbitrary project folder ve Git gereksinimleri nedeniyle implementasyon spike'ında doğrulanmalıdır.
@@ -553,9 +553,9 @@ V1 extension/skill manager içermez. Settings yalnızca runtime health/version/u
 ## 31. Önerilen Swift Modül Yapısı
 
 ```
-PiBoardApp
+AgentBoardApp
 ├── App
-│   ├── PiBoardApp.swift
+│   ├── AgentBoardApp.swift
 │   └── AppEnvironment.swift
 ├── Domain
 │   ├── Project.swift
@@ -682,7 +682,7 @@ prepend bundled Node/npm paths only where required
 - Task terminali kapatılsa bile aktif process yaşamaya devam eder.
 - Task'ın Pi session ID'si saklanır ve session yeniden açılabilir.
 - Pi exit olduğunda task otomatik Done olmaz.
-- Pi runtime PiBoard update'inden bağımsız update ve rollback edilebilir.
+- Pi runtime AgentBoard update'inden bağımsız update ve rollback edilebilir.
 - `~/.pi/agent` kullanıcı environment'ı korunur.
 - Project ve task working directory VS Code'da açılabilir.
 - Project JSON export/import çalışır.
@@ -704,7 +704,7 @@ prepend bundled Node/npm paths only where required
 
 ## 38. V1 Sonrası Doğal Genişleme Alanları
 
-V1 stabil olduktan sonra en doğal ikinci faz Pi Runtime & Extensions ekranıdır. Pi zaten package install/remove/update/config primitive'leri sağladığı için extension manager, PiBoard'un agent sistemini yeniden yazmadan Pi'nin package modelinin native macOS yönetim yüzeyi olabilir. Daha sonraki fazlarda task session history, diff preview ve editor seçimi eklenebilir.
+V1 stabil olduktan sonra en doğal ikinci faz Pi Runtime & Extensions ekranıdır. Pi zaten package install/remove/update/config primitive'leri sağladığı için extension manager, AgentBoard'un agent sistemini yeniden yazmadan Pi'nin package modelinin native macOS yönetim yüzeyi olabilir. Daha sonraki fazlarda task session history, diff preview ve editor seçimi eklenebilir.
 
 ## 39. Açık Teknik Spike'lar
 
@@ -730,7 +730,7 @@ Bu dokümandaki Pi'ye özgü kararlar 5 Ekim 2026 itibarıyla earendil-works/pi 
 
 ## 41. Nihai V1 Tanımı
 
-PiBoard V1, project bazlı native macOS Kanban ile Pi'nin gerçek interaktif terminal session'ını birleştiren yerel bir agent workspace'tir. Kullanıcı task'ı In Progress'e alır, prompt'u hazırlar, current tree veya worktree seçer, Pi'yi başlatır, terminal üzerinden agent ile çalışır ve task'ın ne zaman Done olduğuna kendisi karar verir.
+AgentBoard V1, project bazlı native macOS Kanban ile Pi'nin gerçek interaktif terminal session'ını birleştiren yerel bir agent workspace'tir. Kullanıcı task'ı In Progress'e alır, prompt'u hazırlar, current tree veya worktree seçer, Pi'yi başlatır, terminal üzerinden agent ile çalışır ve task'ın ne zaman Done olduğuna kendisi karar verir.
 
 ## 42. Ayrıntılı Implementation Planı
 
@@ -756,7 +756,7 @@ V1 scope freeze sonrası uygulanabilir geliştirme sırası. İki ana kalite bar
 ### 42.3 Terminal kalite barı
 
 - Gerçek PTY, user default shell ve interactive startup. zsh kullanıcısında `~/.zshrc` yüklenir.
-- Shell environment korunur, ancak PiBoard-managed Node/Pi executable seçimi PATH'e bırakılmaz.
+- Shell environment korunur, ancak AgentBoard-managed Node/Pi executable seçimi PATH'e bırakılmaz.
 - ANSI, 256-color, true-color, Unicode/emoji, alternate screen buffer, mouse reporting ve resize test edilir.
 - Ctrl+C/D/Z, Option/Meta, selection, copy/paste ve IME davranışı test edilir.
 - Pi, tmux, vim/neovim, git, npm ve uzun-running CLI'lar smoke test kapsamındadır.
@@ -826,7 +826,7 @@ V1 scope freeze sonrası uygulanabilir geliştirme sırası. İki ana kalite bar
 - tmux/vim/Pi alternate-screen regression testleri.
 - Large-output stress, memory pressure, sleep/wake, network loss, Pi/shell crash senaryoları.
 - Floating Focus Terminal presentation ve task/cwd/branch/runtime header.
-- Gate: terminal PiBoard'un en güvenilir feature'larından biri olmalı.
+- Gate: terminal AgentBoard'un en güvenilir feature'larından biri olmalı.
 
 ### 42.11 M7 - Worktree lifecycle ve external apps
 
@@ -843,7 +843,7 @@ V1 scope freeze sonrası uygulanabilir geliştirme sırası. İki ana kalite bar
 - Install -> verify -> activate atomik akışı; failure aktif version'ı değiştirmez.
 - Rollback pointer değişimiyle yapılır; running Pi update yüzünden öldürülmez.
 - `~/.pi/agent` ve project `.pi` discovery override edilmez.
-- Gate: sistemde Node/pi bulunmayan temiz kullanıcı hesabında PiBoard Pi başlatabilmeli.
+- Gate: sistemde Node/pi bulunmayan temiz kullanıcı hesabında AgentBoard Pi başlatabilmeli.
 
 ### 42.13 M9 - Import/export ve recovery
 
@@ -853,9 +853,9 @@ V1 scope freeze sonrası uygulanabilir geliştirme sırası. İki ana kalite bar
 - Malformed/unsupported format güvenli hata verir.
 - External repo/worktree deletion recovery testleri.
 
-### 42.14 M10 - PiBoard GitHub release ve self-update
+### 42.14 M10 - AgentBoard GitHub release ve self-update
 
-- GitHub Actions workflow_dispatch ile manuel Release PiBoard workflow.
+- GitHub Actions workflow_dispatch ile manuel Release AgentBoard workflow.
 - Input: version, stable/beta channel, source ref ve release notes.
 - Clean macOS runner: test -> archive -> Developer ID sign -> notarize -> staple -> package.
 - Sparkle EdDSA signing ve appcast üretimi.
@@ -917,4 +917,4 @@ V1 scope freeze sonrası uygulanabilir geliştirme sırası. İki ana kalite bar
 
 ## 43. Ana Başarı Ölçütü
 
-PiBoard açıldığında müşteriyi UI kalitesi yakalamalı; kullanmaya başladığında terminal güvenilirliği tutmalı. Board iş akışını görünür kılar, terminal ise işin gerçekten yapıldığı yerdir.
+AgentBoard açıldığında müşteriyi UI kalitesi yakalamalı; kullanmaya başladığında terminal güvenilirliği tutmalı. Board iş akışını görünür kılar, terminal ise işin gerçekten yapıldığı yerdir.

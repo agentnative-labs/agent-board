@@ -7,7 +7,7 @@ Estimates assume one person who knows the codebase.
 ## Phase 0: Cleanup (done, 28 October 2026)
 
 1. **MIT license.** Add `LICENSE` at the repository root and replace the "not yet chosen" line in README. Verification: file exists, README links to it. 15 min.
-2. **Documentation catch-up.** `docs/user-guide.md` FAQ answers about session file deletion and shell PATH are stale, and the Open In list lacks VSCodium, Sublime Text and Kiro. `docs/architecture.md` still says Pi gets PiBoard's own process environment, that `startLoginShell` is unused, and its Diagnostics table lacks the `process` category. Verification: `rg "never copies|own process environment|unused" docs` returns nothing. 30 min.
+2. **Documentation catch-up.** `docs/user-guide.md` FAQ answers about session file deletion and shell PATH are stale, and the Open In list lacks VSCodium, Sublime Text and Kiro. `docs/architecture.md` still says Pi gets AgentBoard's own process environment, that `startLoginShell` is unused, and its Diagnostics table lacks the `process` category. Verification: `rg "never copies|own process environment|unused" docs` returns nothing. 30 min.
 3. **Inspector write debounce.** `TaskInspectorView` writes title and prompt to SQLite on every keystroke. Keep local `@State`, write to `BoardModel` after 300 ms of inactivity or on focus loss. Acceptance: typing 10 characters produces one UPDATE. Verification: `BoardModelTests`, `make ui-test`. 1 h.
 4. **Start Fresh consistency.** `TerminalWorkspaceView.startFresh` applies Plan first from preferences without showing the prompt. Route it through the preparation sheet (`board.pendingPreparationTaskID`) instead. Acceptance: Start Fresh from the terminal always passes through the sheet. Verification: `make ui-test`. 1 h.
 
@@ -46,7 +46,7 @@ Depends on Phase 2.1.
 
 ## Phase 6: Agent abstraction (done, 28 October 2026)
 
-Goal: PiBoard drives "an agent", with Pi as the first implementation, so a second tool is an adapter and not a rewrite. No behaviour change in this phase; it ships on its own.
+Goal: AgentBoard drives "an agent", with Pi as the first implementation, so a second tool is an adapter and not a rewrite. No behaviour change in this phase; it ships on its own.
 
 Facts that shape the design (verified 28 October 2026 against opencode.ai/docs and the anomalyco/opencode `dev` branch):
 
@@ -56,7 +56,7 @@ Facts that shape the design (verified 28 October 2026 against opencode.ai/docs a
 | Session id | `--session-id <uuid>` assigned before spawn | Cannot be assigned on the CLI; `--session <id>` only continues. `POST /session` on the server returns the id |
 | Session store | `~/.pi/agent/sessions/<cwd>/*.jsonl` | `~/.local/share/opencode/opencode.db` (SQLite) |
 | Activity signal | OSC 9;4 progress in the pty | None in the pty. Server SSE `/event`: `session.execution.started`, `succeeded`, `interrupted`, `failed`, `permission.asked`, `form.created` |
-| Desktop notification | PiBoard derives it from OSC 9;4 | TUI emits OSC 9 only with `attention.enabled` and only while blurred; not usable as a signal |
+| Desktop notification | AgentBoard derives it from OSC 9;4 | TUI emits OSC 9 only with `attention.enabled` and only while blurred; not usable as a signal |
 
 1. **Domain.** `AgentKind` enum (`pi`, `opencode`, later others) with `title` and `shortTitle`. Migration003 adds `tasks.agent TEXT NOT NULL DEFAULT 'pi'` and `projects.default_agent`. `BoardTask.piSessionId: UUID?` becomes `sessionID: String?` because OpenCode ids look like `ses_...`; the column keeps its name. Export format gains `agent` per task, optional, default `pi`. Verification: `MigrationRunnerTests`, `TaskRepositoryTests`, `ProjectExporterTests`. Half a day.
 2. **AgentAdapter protocol.** One adapter per kind, resolved through `AppEnvironment`. Contract:
@@ -92,7 +92,7 @@ Depends on Phase 6.
     Shipped (28 October 2026), not wired into `AppEnvironment` until step 4.
 4. **Adapter (1 day).** `AgentAdapter` gains `prepareSession(title:cwd:) async throws -> String` (Pi returns its UUID without I/O; OpenCode does `POST /api/session`), `deleteSession(id:cwd:) async throws` (Pi removes the file, OpenCode calls DELETE) and `activitySource = .serverEvents`. `OpenCodeAgent` launches `opencode --session <id> <cwd>`, checks existence with GET, reads the summary from GET plus `/message`. `DeletionActions` and `SessionSummaryStore` use the new calls. The id is still written to SQLite before the process exists.
 
-   Shipped (28 October 2026). Deviations: `prepareSession(id:title:cwd:)` takes the id PiBoard made instead of returning one, because the server accepts a client id; `sessionFile` became `plannedSessionRemoval` plus `deleteSession`; the existence check moved from `AgentProcessManager.launch` to `AgentSessionResumer` so it can be async; `AgentProcessManager.setExternalActivity` is the entry point for step 5.
+   Shipped (28 October 2026). Deviations: `prepareSession(id:title:cwd:)` takes the id AgentBoard made instead of returning one, because the server accepts a client id; `sessionFile` became `plannedSessionRemoval` plus `deleteSession`; the existence check moved from `AgentProcessManager.launch` to `AgentSessionResumer` so it can be async; `AgentProcessManager.setExternalActivity` is the entry point for step 5.
 5. **Activity and UI (1 day).** `OpenCodeEventStream` keeps one SSE connection per run, filtered to execution, permission and form events, demultiplexed by `sessionID` into `AgentActivityTracker`; reconnect with backoff and resync from `/api/session/active`. New `needsInput` activity with its own dot colour and notification. Agent picker in the preparation sheet with the project default preselected; `AgentKind.opencode` is added here, not before. Fake `opencode` script for `make ui-test` (it must answer `--version`, `service status` and serve a tiny HTTP stub, or the UI test keeps OpenCode out of the picker). Picker and fake binary shipped (28 October 2026); AppEnvironment wiring of the fake is step 5c. Activity shipped (28 October 2026); picker and fake binary in 5b.
 6. **Fake fidelity (done, 28 October 2026).** Turn-driven fake SSE, an active-session set, authenticated test controls, permission handling and reconnect gates, verified by `MonkeyTests.testOpenCodeActivityAndReconnectResync` (Working, Needs input, Working, Idle, and resync from the active set after a lost start and a lost completion). The UI-test branch of `AppEnvironment.makeOpenCode` isolates the runtime's home so the real install cannot shadow the fake. `make test` and `make ui-test` green. Teardown after a failing assertion was verified with a temporary `XCTFail`: no fake process or temp directory was left behind. The fake answers `/api/session/active` immediately like the real server, and the stream resyncs after `server.connected`. Details: `docs/testing.md`, Fake OpenCode fidelity.
 
@@ -117,8 +117,8 @@ Rules for every new agent:
 
 - Session id is in SQLite before the process exists. A tool that cannot preassign gets a server or one-shot path that returns the id first, like OpenCode. Discovering the id after spawn by listing sessions is the last resort and must be recorded as an invariant deviation in `docs/architecture.md`.
 - A tool with no activity signal still works: dots and notifications stay silent, the badge shows Running instead of Working or Idle, and the preparation sheet says so once.
-- The tool's own data directory is never written by PiBoard. Deleting a session goes through the tool's CLI or API.
-- Runtime installs stay under `~/Library/Application Support/PiBoard/runtime/<kind>/`, versioned, with the same keep-three retention. A tool that cannot be installed this way is "user installed", resolved through the login shell `PATH` and shown as such in Settings.
+- The tool's own data directory is never written by AgentBoard. Deleting a session goes through the tool's CLI or API.
+- Runtime installs stay under `~/Library/Application Support/AgentBoard/runtime/<kind>/`, versioned, with the same keep-three retention. A tool that cannot be installed this way is "user installed", resolved through the login shell `PATH` and shown as such in Settings.
 - Every adapter ships with a fake binary for `make ui-test` and a `Fake<Kind>Adapter` for unit tests.
 
 Claude Code steps (about 3.5 days):

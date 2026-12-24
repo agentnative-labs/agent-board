@@ -110,10 +110,10 @@ export const Ids = Object.freeze({
   settingsPanel: 'demo-settings-panel',
 });
 
-export const WORKTREE_BRANCH_PREFIX = 'piboard/';
+export const WORKTREE_BRANCH_PREFIX = 'agentboard/';
 
 export const Links = Object.freeze({
-  releases: 'https://github.com/semiherdogan/piboard/releases',
+  releases: 'https://github.com/agentnative-labs/agent-board/releases',
 });
 
 export const MISSING_FOLDER_TITLE = 'Project folder not found';
@@ -123,7 +123,7 @@ export const PLAN_FIRST_CAPTION = 'Plan first, then wait for my approval before 
 export const Projects = Object.freeze([
   { id: ProjectId.MY_APP, name: 'My App', path: '~/Developer/my-app', exists: true, branch: 'main', changes: 3 },
   { id: ProjectId.WEBSITE, name: 'Website', path: '~/Developer/website', exists: true, branch: 'main', changes: 0 },
-  { id: ProjectId.API, name: 'API', path: '/tmp/piboard-sample-missing/api', exists: false, branch: null, changes: 0 },
+  { id: ProjectId.API, name: 'API', path: '/tmp/agentboard-sample-missing/api', exists: false, branch: null, changes: 0 },
 ]);
 
 const task = (fields) => ({
@@ -164,7 +164,7 @@ export const SeedTasks = Object.freeze([
   task({
     id: 't-auth', projectId: ProjectId.MY_APP, status: TaskStatus.IN_PROGRESS, title: 'Fix auth token refresh',
     prompt: 'Auth tokens are not refreshed before expiry; add a refresh check before each request.',
-    agent: AgentKind.CLAUDE, hasSession: true, runContext: RunContext.WORKTREE, branch: 'piboard/fix-auth-token-refresh',
+    agent: AgentKind.CLAUDE, hasSession: true, runContext: RunContext.WORKTREE, branch: 'agentboard/fix-auth-token-refresh',
     runtime: Runtime.RUNNING, activity: Activity.IDLE, ago: '4m', scriptKey: 'auth',
     lastMessage: 'Requests now refresh the token when it is within 60 seconds of expiry.',
     agentProfile: 'architect', turns: 14, tokensIn: 668600, tokensOut: 29400, ctxPercent: 8, lastReplyAt: '14:18',

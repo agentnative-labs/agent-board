@@ -238,7 +238,7 @@ export const interruptLines = () => [line(Row.PLAIN, [Seg.DIM, '^C']), line(Row.
 export const echoLine = (agent, value) => styleOf(agent).user(value);
 export const demoReply = (agent) => styleOf(agent).reply([
   [Seg.DIM, 'This is a demo, so no agent is listening. '],
-  [Seg.LINK, 'Download PiBoard', Links.releases],
+  [Seg.LINK, 'Download AgentBoard', Links.releases],
   [Seg.DIM, ' to run one on your own projects.'],
 ]);
 

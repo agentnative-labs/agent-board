@@ -6,11 +6,11 @@
 make test
 ```
 
-This regenerates the Xcode project and runs the `PiBoard` scheme's test action (`PiBoardTests`, hosted in the app) on `platform=macOS` with derived data in `build/DerivedData`. Tests use Swift Testing (`import Testing`, `@Test`, `#expect`); the only XCTest case is the monkey UI test below, which is not part of this target.
+This regenerates the Xcode project and runs the `AgentBoard` scheme's test action (`AgentBoardTests`, hosted in the app) on `platform=macOS` with derived data in `build/DerivedData`. Tests use Swift Testing (`import Testing`, `@Test`, `#expect`); the only XCTest case is the monkey UI test below, which is not part of this target.
 
 Hosted tests never reach the network or Sparkle: `AppEnvironment` detects `XCTestConfigurationFilePath` and skips the npm registry check and the updater. Databases in tests are `:memory:`, except the corruption recovery tests, which use files in unique temp directories like every other on-disk fixture.
 
-To run one suite from Xcode, open `PiBoard.xcodeproj` after `make generate` and use the test navigator.
+To run one suite from Xcode, open `AgentBoard.xcodeproj` after `make generate` and use the test navigator.
 
 ## Monkey UI test
 
@@ -20,9 +20,9 @@ make ui-test
 
 `make ui-test ONLY=MonkeyTests/<testName>` runs a single UI test, for example `ONLY=MonkeyTests/testClaudeCodeActivityThroughTitleAndHooks`.
 
-`PiBoardUITests/MonkeyTests.swift` launches the app with `--ui-testing` (in-memory database seeded with `SampleData`, no Sparkle, no notifications) and clicks around at random. Pi is replaced by `PiBoardUITests/FakePi.swift`, a Node script installed as the runtime entry through `--ui-testing-pi-entry=`. It runs in a real pty, emits OSC 9;4 progress, streams colored turns plus periodic 3000-line bursts, reacts to typed input and handles SIGTERM and SIGHUP; it never contacts a model. The shell drawer starts a real `/bin/sh`. After every step it checks that the toolbar still responds and that at most two terminal views exist at once (one workspace terminal plus one drawer) and at most one sheet is open; every 10 steps it clicks the first project and expects the board title. The first failure stops the run and reports the step, the action and the seed.
+`AgentBoardUITests/MonkeyTests.swift` launches the app with `--ui-testing` (in-memory database seeded with `SampleData`, no Sparkle, no notifications) and clicks around at random. Pi is replaced by `AgentBoardUITests/FakePi.swift`, a Node script installed as the runtime entry through `--ui-testing-pi-entry=`. It runs in a real pty, emits OSC 9;4 progress, streams colored turns plus periodic 3000-line bursts, reacts to typed input and handles SIGTERM and SIGHUP; it never contacts a model. The shell drawer starts a real `/bin/sh`. After every step it checks that the toolbar still responds and that at most two terminal views exist at once (one workspace terminal plus one drawer) and at most one sheet is open; every 10 steps it clicks the first project and expects the board title. The first failure stops the run and reports the step, the action and the seed.
 
-- `PIBOARD_MONKEY_SEED` (default 1) and `PIBOARD_MONKEY_STEPS` (default 200) control the run; the same seed replays the same clicks. xcodebuild only forwards them to the runner with a `TEST_RUNNER_` prefix: `TEST_RUNNER_PIBOARD_MONKEY_SEED=7 TEST_RUNNER_PIBOARD_MONKEY_STEPS=50 make ui-test`.
+- `AGENTBOARD_MONKEY_SEED` (default 1) and `AGENTBOARD_MONKEY_STEPS` (default 200) control the run; the same seed replays the same clicks. xcodebuild only forwards them to the runner with a `TEST_RUNNER_` prefix: `TEST_RUNNER_AGENTBOARD_MONKEY_SEED=7 TEST_RUNNER_AGENTBOARD_MONKEY_STEPS=50 make ui-test`.
 - XCUITest needs the host terminal to have Accessibility and Automation permission.
 - It is not part of `make test` or of the release build; run it locally before changes to views are merged.
 
@@ -38,15 +38,15 @@ Verified on 28 October 2026: `make test` passed (652 tests in 81 suites) and `ma
 
 ## Fake Claude Code
 
-`FakeClaudeCode.swift` defines the fake `claude` (a `/bin/sh` wrapper around a Node script, run with the app's bundled Node). It imitates Claude Code 2.1.294 where PiBoard looks: `--version`, `auth status` (JSON with `loggedIn` and `authMethod`), the terminal title (`ESC ] 0 ; <glyph> <name> BEL`, alternating U+25D0 and U+25D1 while working, U+2733 when idle or waiting on a permission), the hook POSTs (`UserPromptSubmit`, `PermissionRequest`, `Stop`, `SessionEnd`) sent to the first `url` found in the `--settings` JSON, and the session JSONL (`custom-title`, `user`, `assistant`, `cost-state`) under the UI-testing root at `.claude/projects/<cwd with / and . replaced by ->/<id>.jsonl`.
+`FakeClaudeCode.swift` defines the fake `claude` (a `/bin/sh` wrapper around a Node script, run with the app's bundled Node). It imitates Claude Code 2.1.294 where AgentBoard looks: `--version`, `auth status` (JSON with `loggedIn` and `authMethod`), the terminal title (`ESC ] 0 ; <glyph> <name> BEL`, alternating U+25D0 and U+25D1 while working, U+2733 when idle or waiting on a permission), the hook POSTs (`UserPromptSubmit`, `PermissionRequest`, `Stop`, `SessionEnd`) sent to the first `url` found in the `--settings` JSON, and the session JSONL (`custom-title`, `user`, `assistant`, `cost-state`) under the UI-testing root at `.claude/projects/<cwd with / and . replaced by ->/<id>.jsonl`.
 
-How the app finds it: the fixture writes the fake into a `claude` subdirectory of its temp directory (so the OpenCode install, which copies only top-level files, ignores it) and passes `--ui-testing-claude=<path>`. Under `--ui-testing` the app copies that directory into `claude-bin` under the UI-testing root, builds the Claude Code runtime with PATH set to that directory, `PIBOARD_FAKE_CLAUDE_NODE` (bundled Node) and `PIBOARD_FAKE_CLAUDE_HOME` (the UI-testing root), and uses the root as home so `~/.local/bin/claude` never resolves. The fake TUI inherits both keys. It records its pid in `claude-tui-pids.txt` next to the script, and the fixture kills those pids on teardown.
+How the app finds it: the fixture writes the fake into a `claude` subdirectory of its temp directory (so the OpenCode install, which copies only top-level files, ignores it) and passes `--ui-testing-claude=<path>`. Under `--ui-testing` the app copies that directory into `claude-bin` under the UI-testing root, builds the Claude Code runtime with PATH set to that directory, `AGENTBOARD_FAKE_CLAUDE_NODE` (bundled Node) and `AGENTBOARD_FAKE_CLAUDE_HOME` (the UI-testing root), and uses the root as home so `~/.local/bin/claude` never resolves. The fake TUI inherits both keys. It records its pid in `claude-tui-pids.txt` next to the script, and the fixture kills those pids on teardown.
 
 Deterministic mode (a marker file next to the script) holds each turn until told otherwise. Typed commands: `permission` (while busy: posts `PermissionRequest`, shows the idle title and asks for a reply), any next line (the reply: resumes the busy title), `finish` (idle title, `Stop`, assistant entries), `exit` (posts `SessionEnd` and quits). The deterministic fake also reads commands from `claude-control.txt` in its install directory because XCUITest types by US key position and typed words change on other layouts. Outside deterministic mode a turn ends after 40 lines, Enter starts a turn and one starts every 6 seconds.
 
 `MonkeyTests.testTaskDetailsReopenAfterEscape` opens Task Details three times, each time clicking the sidebar behind the sheet and closing it with Escape, and expects it to open again.
 
-`MonkeyTests.testReadmeScreenshots` is skipped unless `PIBOARD_README_SCREENSHOTS` is set; `make screenshots` sets it (details in `docs/development.md`, Screenshots).
+`MonkeyTests.testReadmeScreenshots` is skipped unless `AGENTBOARD_README_SCREENSHOTS` is set; `make screenshots` sets it (details in `docs/development.md`, Screenshots).
 
 `MonkeyTests.testSidebarSessionTree` walks the sidebar step by step with the seeded session under the first project: the session row opens its terminal, a project click from the terminal shows the board without folding, the next clicks fold and unfold, the arrow does the same, a double click from the terminal shows the board folded, and Move Down then Move Up reorder the project rows and restore them. The folded state and the order surviving a relaunch are covered by `BoardModelTests`, because the UI test database is in memory.
 
@@ -54,7 +54,7 @@ Deterministic mode (a marker file next to the script) holds each turn until told
 
 ## Suites
 
-236 `@Test` declarations in 36 files (counted with `rg -c "@Test" PiBoardTests`). A parameterized test counts once.
+236 `@Test` declarations in 36 files (counted with `rg -c "@Test" AgentBoardTests`). A parameterized test counts once.
 
 ### Board and ordering (60)
 
@@ -133,7 +133,7 @@ Deterministic mode (a marker file next to the script) holds each turn until told
 
 - **PTY.** `PTYSessionTests` spawns `/bin/sh` in a real PTY through SwiftTerm: captures output and exit code, checks that a child ignoring SIGTERM is SIGKILLed after the grace period, and that `stty size` reports a non-zero size before the view has a frame.
 - **Process liveness.** `LiveProcessRegistryTests` spawns `/bin/sleep` and `/usr/bin/true` to check pid liveness, start time and the orphan filter; nothing is ever sent to a process the test did not start.
-- **Git.** `GitServiceTests`, `WorktreeServiceTests` and `WorktreeResumeCheckTests` use `GitTestRepository`, which creates throwaway repositories under the system temp directory with `/usr/bin/git` and never touches the PiBoard checkout. They require Git to be installed.
+- **Git.** `GitServiceTests`, `WorktreeServiceTests` and `WorktreeResumeCheckTests` use `GitTestRepository`, which creates throwaway repositories under the system temp directory with `/usr/bin/git` and never touches the AgentBoard checkout. They require Git to be installed.
 - **Not real:** npm installs and Pi verification use a fake command runner; Sparkle uses a fake updater; worktree removal flows and header Git status use fake services; `FakeAgentAdapter` and `FakeAgentRuntime` stand in for an agent and its installed runtime. Pi itself is never launched by the test suite.
 
 ## Recovery scenarios
@@ -144,7 +144,7 @@ Deterministic mode (a marker file next to the script) holds each turn until told
 | Missing Pi session file | Resume is refused with the session-not-found banner; a missing default sessions folder skips the check and lets Pi decide | `AgentProcessManagerTests.resumeThrowsSessionNotFoundWhenSessionsDirectoryLacksFile`, `AgentProcessManagerTests.resumeSkipsSessionCheckWhenSessionsDirectoryIsMissing`, `PiSessionLocatorTests`; manual: delete the task's `.jsonl` under `~/.pi/agent/sessions`, press Resume |
 | Missing project path | Start and resume fail with "project path missing"; Pi is not spawned | `AgentProcessManagerTests.startThrowsProjectPathMissingForNonexistentPath`, `AgentProcessManagerTests.resumeThrowsProjectPathMissingForNonexistentPath` |
 | Missing worktree | Card shows "Worktree missing"; resume never falls back to the project root | `WorktreeResumeCheckTests`, `AgentProcessManagerTests.resumeThrowsWorktreeMissingForMissingWorktreePath`, `BoardModelTests.taskWithExternallyDeletedWorktreeLoadsAndReportsWorktreeMissing`, `TaskPresentationTests.missingWorktreeReplacesResumable` |
-| Orphaned Pi processes after force quit | Next launch lists Pi children that are still alive, reparented to launchd and running the bundled Node; offers to stop or ignore them | `LiveProcessRegistryTests`; manual: start a task, `kill -9` PiBoard, relaunch, choose Stop |
+| Orphaned Pi processes after force quit | Next launch lists Pi children that are still alive, reparented to launchd and running the bundled Node; offers to stop or ignore them | `LiveProcessRegistryTests`; manual: start a task, `kill -9` AgentBoard, relaunch, choose Stop |
 | Corrupt database | File and WAL/SHM sidecars are moved to `.corrupt-<timestamp>`, an empty database is created and the startup note names the old file | `AppEnvironmentRecoveryTests` |
 | Failed Pi update keeps active version | Active runtime stays ready on the previous version | `PiRuntimeManagerTests.failedUpdateKeepsActiveVersionReady` |
 | App quit with running sessions | Quit asks for confirmation, then stops sessions (SIGTERM, SIGKILL after the grace period) and clears the live process registry | `AgentProcessManagerTests.activeSessionCountCountsStartingRunningAndStopping`, `PTYSessionTests`; manual: quit with a running task, choose Stop and Quit, check no `node` child remains |
@@ -168,7 +168,7 @@ UI flows, real Pi sessions and release behavior are checked by hand before a rel
 - [ ] The active process keeps running when the task terminal is closed.
 - [ ] The task's Pi session ID is stored and the session can be reopened.
 - [ ] The task does not move to Done when Pi exits.
-- [ ] The Pi runtime can be updated and rolled back independently of PiBoard updates.
+- [ ] The Pi runtime can be updated and rolled back independently of AgentBoard updates.
 - [ ] The user's `~/.pi/agent` environment is preserved.
 - [ ] Project and task working directories can be opened in VS Code (V1: any configured editor or terminal).
 - [ ] Project JSON export and import work.
@@ -176,7 +176,7 @@ UI flows, real Pi sessions and release behavior are checked by hand before a rel
 ### Terminal quality bar (spec section 42.3)
 
 - [ ] Real PTY, user default shell, interactive startup; `~/.zshrc` loads for zsh users. (V1: Pi is the direct PTY child with the app environment; no login shell.)
-- [ ] Shell environment is preserved, but the PiBoard-managed Node and Pi executables are not chosen through `PATH`.
+- [ ] Shell environment is preserved, but the AgentBoard-managed Node and Pi executables are not chosen through `PATH`.
 - [ ] ANSI, 256-color, true-color, Unicode and emoji, alternate screen buffer, mouse reporting and resize work.
 - [ ] Ctrl+C, Ctrl+D, Ctrl+Z, Option as Meta, selection, copy/paste and IME work.
 - [ ] Smoke test: Pi, tmux, vim/neovim, git, npm and long-running CLIs.

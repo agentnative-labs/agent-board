@@ -122,7 +122,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ inputs.version }}
-          name: PiBoard ${{ inputs.version }}
+          name: AgentBoard ${{ inputs.version }}
           target_commitish: ${{ steps.build.outputs.sha }}
           body_path: ${{ runner.temp }}/notes.md
           prerelease: ${{ inputs.channel == 'beta' }}

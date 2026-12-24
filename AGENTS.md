@@ -1,6 +1,6 @@
-# PiBoard: notes for coding agents
+# AgentBoard: notes for coding agents
 
-PiBoard is a native macOS app (SwiftUI, Swift 6, macOS 26) that runs the Pi coding agent in a kanban board: one Pi session per task, each in a real PTY terminal, optionally in its own Git worktree. Node and Pi are bundled or installed by the app, never taken from `PATH`.
+AgentBoard is a native macOS app (SwiftUI, Swift 6, macOS 26) that runs the Pi coding agent in a kanban board: one Pi session per task, each in a real PTY terminal, optionally in its own Git worktree. Node and Pi are bundled or installed by the app, never taken from `PATH`.
 
 Read this file, then the doc that matches your task. Do not read the whole `docs/` folder up front.
 
@@ -11,16 +11,16 @@ Everything goes through the Makefile. Do not call `xcodebuild` or `swift test` y
 ```sh
 make generate   # fetch Node into Runtime/node if missing, then xcodegen
 make build      # Debug build into build/DerivedData
-make test       # PiBoardTests (Swift Testing), builds first
-make ui-test    # PiBoardUITests: randomized monkey test against a fake Pi, about 7 minutes; or ONLY=MonkeyTests/<test> for one test
-make run        # build, quit a running PiBoard, open the Debug app
+make test       # AgentBoardTests (Swift Testing), builds first
+make ui-test    # AgentBoardUITests: randomized monkey test against a fake Pi, about 7 minutes; or ONLY=MonkeyTests/<test> for one test
+make run        # build, quit a running AgentBoard, open the Debug app
 make screenshots # regenerate docs/images (README) from demo data through a UI test
 make site       # build the website into build/site and serve it on SITE_PORT (default 8080)
 ```
 
-- `PiBoard.xcodeproj` is generated from `project.yml` and gitignored. New Swift files are picked up automatically; never edit the project file.
+- `AgentBoard.xcodeproj` is generated from `project.yml` and gitignored. New Swift files are picked up automatically; never edit the project file.
 - `make test` is the verification for any code change. Run it before reporting done. The suite takes a few minutes; do not skip it.
-- `make ui-test` is required in addition whenever a change touches `Features/`, `MainWindow`, `TerminalHostView`, `PTYSession` or anything that presents, swaps or removes views. It launches the app with `--ui-testing` (in-memory database, fake Pi in a real pty, no network) and clicks around for 200 steps, failing on dead clicks, stacked terminal views or a stray sheet. A failure prints `step=`, `action=` and `seed=`; replay it with `TEST_RUNNER_PIBOARD_MONKEY_SEED=<seed> make ui-test`. Details in `docs/testing.md`.
+- `make ui-test` is required in addition whenever a change touches `Features/`, `MainWindow`, `TerminalHostView`, `PTYSession` or anything that presents, swaps or removes views. It launches the app with `--ui-testing` (in-memory database, fake Pi in a real pty, no network) and clicks around for 200 steps, failing on dead clicks, stacked terminal views or a stray sheet. A failure prints `step=`, `action=` and `seed=`; replay it with `TEST_RUNNER_AGENTBOARD_MONKEY_SEED=<seed> make ui-test`. Details in `docs/testing.md`.
 - New interactive controls get an `AccessibilityID` so the monkey test can reach them.
 - Strict concurrency is on (`SWIFT_STRICT_CONCURRENCY: complete`). Zero warnings is the bar.
 - The build needs Xcode 27, xcodegen and the Metal toolchain. If `make generate` fails on a missing toolchain, say so instead of working around it.
@@ -29,12 +29,12 @@ make site       # build the website into build/site and serve it on SITE_PORT (d
 
 | Path | What |
 | --- | --- |
-| `PiBoard/App` | `AppEnvironment` (composition root, every service is injected here), `BoardModel` in `AppModel.swift`, `MainWindow`, `AppPreferences`, `ScrollerStylePolicy` (writes the app-domain `AppleShowScrollBars` default at launch so every scroller is overlay; never add per-view scroller code) |
-| `PiBoard/Domain` | Value types and pure logic, no I/O: `BoardTask`, `TaskStatus`, `TaskRuntimeState`, ordering, export format; `Domain/Conversation` holds the chat model and `ConversationReducer` |
-| `PiBoard/Persistence` | SQLite wrapper, repositories, numbered migrations, `SettingKey` |
-| `PiBoard/Services` | `AgentProcessManager` (asks the task's `AgentAdapter`, `PiAgent` today, for launch and session checks), `PTYSession`, `PiLaunchCommand`, `PiRuntimeManager`, Git, worktrees, notifications, `PiSessionLocator`; `Services/Conversation` holds the chat driver (`PiRPCDriver`) and `ConversationSession` |
-| `PiBoard/Features` | SwiftUI screens: Board, Preparation, Projects (sidebar), Settings, TaskDetail (task details sheet), Terminal |
-| `PiBoardTests` | One file per subject. Fakes live next to the tests that use them (`FakeGitService`, `FakeWorktreeService`, ...) |
+| `AgentBoard/App` | `AppEnvironment` (composition root, every service is injected here), `BoardModel` in `AppModel.swift`, `MainWindow`, `AppPreferences`, `ScrollerStylePolicy` (writes the app-domain `AppleShowScrollBars` default at launch so every scroller is overlay; never add per-view scroller code) |
+| `AgentBoard/Domain` | Value types and pure logic, no I/O: `BoardTask`, `TaskStatus`, `TaskRuntimeState`, ordering, export format; `Domain/Conversation` holds the chat model and `ConversationReducer` |
+| `AgentBoard/Persistence` | SQLite wrapper, repositories, numbered migrations, `SettingKey` |
+| `AgentBoard/Services` | `AgentProcessManager` (asks the task's `AgentAdapter`, `PiAgent` today, for launch and session checks), `PTYSession`, `PiLaunchCommand`, `PiRuntimeManager`, Git, worktrees, notifications, `PiSessionLocator`; `Services/Conversation` holds the chat driver (`PiRPCDriver`) and `ConversationSession` |
+| `AgentBoard/Features` | SwiftUI screens: Board, Preparation, Projects (sidebar), Settings, TaskDetail (task details sheet), Terminal |
+| `AgentBoardTests` | One file per subject. Fakes live next to the tests that use them (`FakeGitService`, `FakeWorktreeService`, ...) |
 | `scripts` | `fetch-node.sh` (bundled Node, trimmed), `release.sh` (Sparkle appcast and deltas), `build-site.sh` (assembles the website) |
 | `site` | Static landing page and in-browser demo (plain HTML/CSS/JS, no build tooling); the changelog is generated from GitHub Releases by `scripts/build-site.sh`, and `.github/workflows/site.yml` deploys it into `gh-pages` next to the appcast |
 | `docs` | `architecture.md`, `development.md`, `user-guide.md`, `testing.md`, `RELEASING.md` (starts with the beta release runbook) |
@@ -53,7 +53,7 @@ Full list in `docs/development.md`. The ones agents most often get wrong:
 - Workflow state (`BoardTask.status`, persisted) and runtime state (`AgentProcessManager.runtimeStates`, memory only) are separate. Never derive one from the other.
 - No `.keyboardShortcut` on views. Shortcuts are recorded by the user in Settings and dispatched by `ShortcutDispatcher`.
 - Left Pi-flavoured on purpose under the Pi-off rule: the quit dialog, the orphaned "Pi processes" banner, "Stop the running Pi session" and "Pi needs your input". Do not generalize them without being asked.
-- `~/.pi/agent` belongs to the user. The only thing PiBoard writes there is deleting a session file when its task is deleted. The same holds for `~/.claude`: PiBoard only deletes `<session id>.jsonl` when its task is deleted.
+- `~/.pi/agent` belongs to the user. The only thing AgentBoard writes there is deleting a session file when its task is deleted. The same holds for `~/.claude`: AgentBoard only deletes `<session id>.jsonl` when its task is deleted.
 
 ## Invariants (do not break)
 
@@ -95,11 +95,11 @@ Each screen has one source file; start there.
 
 ## Diagnostics
 
-Loggers are in `Shared/Utilities/Diagnostics.swift`, subsystem `dev.piboard`, categories `ui`, `git`, `runtime`, `process`. The `ui` category logs at notice level so it is persisted and readable after a quit; the others are info level. Never log prompt text or credentials.
+Loggers are in `Shared/Utilities/Diagnostics.swift`, subsystem `dev.agentnative-labs.agentboard`, categories `ui`, `git`, `runtime`, `process`. The `ui` category logs at notice level so it is persisted and readable after a quit; the others are info level. Never log prompt text or credentials.
 
 ```sh
-log show --predicate 'subsystem == "dev.piboard"' --info --last 30m
-log show --predicate 'subsystem == "dev.piboard" AND category == "ui"' --last 1d
+log show --predicate 'subsystem == "dev.agentnative-labs.agentboard"' --info --last 30m
+log show --predicate 'subsystem == "dev.agentnative-labs.agentboard" AND category == "ui"' --last 1d
 ```
 
 For a frozen window: `docs/development.md`, "Troubleshooting a UI freeze".
