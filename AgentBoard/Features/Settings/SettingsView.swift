@@ -24,6 +24,9 @@ struct SettingsView: View {
             Tab("Claude Code", systemImage: "asterisk") {
                 ClaudeCodeRuntimeSettingsView()
             }
+            Tab(AgentKind.agentCLI.title, systemImage: AgentKind.agentCLI.systemImage) {
+                AgentCLIRuntimeSettingsView()
+            }
         }
         .frame(width: 560, height: 520)
         // Hosted here so a tab switch cannot hide a running setup.
@@ -111,9 +114,10 @@ private struct GeneralSettingsView: View {
     }
 }
 
-private struct CommitMessagesSection: View {
+struct CommitMessagesSection: View {
     private static let title = "Commit Messages"
     private static let pickerTitle = "Generate with"
+    static let noGeneratorCaption = "No enabled agent can draft commit messages. Enable Pi, OpenCode or Claude Code."
     private static let caption = "Drafts the message in the Changes panel. Pi uses the model and extensions under Pi Runtime, Claude Code the model under Claude Code, OpenCode its default model through the background service."
 
     @Environment(AppEnvironment.self) private var environment
@@ -121,13 +125,17 @@ private struct CommitMessagesSection: View {
     var body: some View {
         @Bindable var preferences = environment.preferences
         Section(Self.title) {
-            Picker(Self.pickerTitle, selection: $preferences.commitMessageAgent) {
-                ForEach(preferences.commitMessageAgentChoices, id: \.self) { kind in
-                    Text(kind.title).tag(kind)
+            let choices = preferences.commitMessageAgentChoices
+            // Without a choice the stored agent has no matching tag, so the picker would show a blank.
+            if !choices.isEmpty {
+                Picker(Self.pickerTitle, selection: $preferences.commitMessageAgent) {
+                    ForEach(choices, id: \.self) { kind in
+                        Text(kind.title).tag(kind)
+                    }
                 }
+                .accessibilityIdentifier(AccessibilityID.commitMessageAgentPicker)
             }
-            .accessibilityIdentifier(AccessibilityID.commitMessageAgentPicker)
-            Text(Self.caption)
+            Text(choices.isEmpty ? Self.noGeneratorCaption : Self.caption)
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

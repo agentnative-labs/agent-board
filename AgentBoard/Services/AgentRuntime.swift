@@ -8,6 +8,9 @@ private let claudeCodeScriptURL = URL(string: "https://claude.ai/install.sh")!
 private let openCodeNoModifyPathFlag = "--no-modify-path"
 private let openCodeUpdateCommand = "upgrade"
 private let selfUpdateCommand = "update"
+private let versionFlag = "--version"
+private let agentCLIExecutableName = "agent-cli"
+private let agentCLIVersionCommand = "version"
 
 /// The vendor's own setup script and self-update command for a user-installed agent.
 struct UserInstallRecipe: Equatable, Sendable {
@@ -40,11 +43,23 @@ struct AgentPackage: Equatable, Sendable {
     let entry: Entry
     /// Folder under Application Support, so each kind has its own versions directory.
     let runtimeFolderName: String
-    let installation: Installation
+    private(set) var installation: Installation
     /// Nil for managed packages, which AgentBoard installs itself.
     let recipe: UserInstallRecipe?
+    /// Arguments that make a user-installed executable print its version.
+    var versionArguments = [versionFlag]
+    /// A local build may print a word such as `dev`; its first output line then counts as the version.
+    var acceptsUnnumberedVersion = false
 
     var displayName: String { kind.title }
+
+    /// For tests: absolute known paths would find a real install whatever `PATH` and home are.
+    func withoutKnownPaths() -> AgentPackage {
+        guard case .userInstalled(let executableName, _) = installation else { return self }
+        var package = self
+        package.installation = .userInstalled(executableName: executableName, knownPaths: [])
+        return package
+    }
 
     enum Installation: Equatable, Sendable {
         /// AgentBoard installs versions from npm under `runtime/<folder>/versions`.
@@ -91,6 +106,21 @@ struct AgentPackage: Equatable, Sendable {
             scriptArguments: [],
             updateArguments: [selfUpdateCommand]
         )
+    )
+
+    /// Installed by the user (Homebrew or a local build); it has no install script and no self-update.
+    static let agentCLI = AgentPackage(
+        kind: .agentCLI,
+        npmName: "",
+        entry: .binary(relativePath: agentCLIExecutableName),
+        runtimeFolderName: "agent-cli",
+        installation: .userInstalled(
+            executableName: agentCLIExecutableName,
+            knownPaths: ["/opt/homebrew/bin/agent-cli", "/usr/local/bin/agent-cli", "~/.local/bin/agent-cli"]
+        ),
+        recipe: nil,
+        versionArguments: [agentCLIVersionCommand],
+        acceptsUnnumberedVersion: true
     )
 
     /// Never installed or detected: the executable comes from `custom-agent.json`, read by `CustomCLIRuntime`.

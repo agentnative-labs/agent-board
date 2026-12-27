@@ -5,7 +5,6 @@ import Observation
 @MainActor
 @Observable
 final class UserInstalledRuntime: AgentRuntime {
-    nonisolated static let versionFlag = "--version"
     nonisolated static let versionTimeout: Duration = .seconds(10)
     private nonisolated static let pathKey = "PATH"
 
@@ -58,6 +57,7 @@ final class UserInstalledRuntime: AgentRuntime {
         )
         let home = homeDirectory
         let customPath = customExecutablePath()
+        let package = package
         refreshTask = Task {
             let detected = await Task.detached(priority: .utility) {
                 Self.detect(
@@ -66,7 +66,9 @@ final class UserInstalledRuntime: AgentRuntime {
                     home: home,
                     executableName: executableName,
                     knownPaths: knownPaths,
-                    customPath: customPath
+                    customPath: customPath,
+                    versionArguments: package.versionArguments,
+                    acceptsUnnumberedVersion: package.acceptsUnnumberedVersion
                 )
             }.value
             apply(detected)
@@ -80,14 +82,16 @@ final class UserInstalledRuntime: AgentRuntime {
         status = detected.map { .ready(version: $0.version) } ?? .missing
     }
 
-    // Blocking: locates the binary and runs `--version`, so it must stay off the main actor.
+    // Blocking: locates the binary and runs its version command, so it must stay off the main actor.
     private nonisolated static func detect(
         runner: any CommandRunning,
         environment: [String: String],
         home: URL,
         executableName: String,
         knownPaths: [String],
-        customPath: String?
+        customPath: String?,
+        versionArguments: [String],
+        acceptsUnnumberedVersion: Bool
     ) -> (executable: URL, version: String)? {
         let located: URL?
         if let customPath {
@@ -104,11 +108,18 @@ final class UserInstalledRuntime: AgentRuntime {
         guard let executable = located else { return nil }
         guard let result = runner.run(
             executable: executable,
-            arguments: [versionFlag],
+            arguments: versionArguments,
             environment: environment,
             timeout: versionTimeout
         ), !result.timedOut, result.exitCode == 0,
-            let version = ExecutableLocator.parseVersion(result.stdout) else { return nil }
+            let version = ExecutableLocator.parseVersion(result.stdout)
+                ?? (acceptsUnnumberedVersion ? firstLine(of: result.stdout) : nil) else { return nil }
         return (executable, version)
+    }
+
+    private nonisolated static func firstLine(of output: String) -> String? {
+        output.split(whereSeparator: \.isNewline).lazy
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty }
     }
 }

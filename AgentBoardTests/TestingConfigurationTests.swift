@@ -25,6 +25,19 @@ struct TestingConfigurationTests {
         #expect(configuration.uiTestingRoot == nil)
     }
 
+    @MainActor
+    @Test func testingKeepsAgentCLISessionsOutOfTheRealStateDirectory() {
+        let configuration = TestingConfiguration.detect(
+            environment: [LaunchEnvironment.testConfigurationEnvKey: "/tmp/x"],
+            arguments: []
+        )
+        let sessions = AppEnvironment.agentCLISessionsDirectory(testing: configuration).standardizedFileURL.path
+        let realState = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/state").standardizedFileURL.path
+
+        #expect(!sessions.hasPrefix(realState + "/"))
+        #expect(sessions.hasPrefix(FileManager.default.temporaryDirectory.standardizedFileURL.path + "/"))
+    }
+
     @Test func uiTestingCreatesATemporaryRootAndReadsTheFakeEntry() throws {
         let configuration = TestingConfiguration.detect(
             environment: [:],

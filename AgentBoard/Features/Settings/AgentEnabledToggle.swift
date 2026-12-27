@@ -4,6 +4,7 @@ import SwiftUI
 struct AgentEnabledToggle: View {
     static let title = "Enabled"
     static let caption = "Offered in the task preparation and project sheets. Off greys it out there; existing tasks keep their agent."
+    static let hiddenWhileOffCaption = "Offered in the task preparation and project sheets. Off hides it there; existing tasks keep their agent."
     static let lastAgentCaption = "At least one agent stays enabled."
 
     let kind: AgentKind
@@ -14,12 +15,17 @@ struct AgentEnabledToggle: View {
         return enabled.count == 1 && enabled.contains(kind)
     }
 
+    private var caption: String {
+        if isLastEnabled { return Self.lastAgentCaption }
+        return kind.staysListedWhileDisabled ? Self.caption : Self.hiddenWhileOffCaption
+    }
+
     @ViewBuilder
     var body: some View {
         Toggle(Self.title, isOn: binding)
             .disabled(isLastEnabled)
             .accessibilityIdentifier(AccessibilityID.agentToggle(kind))
-        Text(isLastEnabled ? Self.lastAgentCaption : Self.caption)
+        Text(caption)
             .font(.caption)
             .foregroundStyle(.secondary)
     }

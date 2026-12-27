@@ -20,6 +20,7 @@ final class AppEnvironment {
     let piRuntime: PiRuntimeManager
     let openCodeRuntime: UserInstalledRuntime
     let claudeCodeRuntime: UserInstalledRuntime
+    let agentCLIRuntime: UserInstalledRuntime
     let customRuntime: CustomCLIRuntime
     let claudeCodeLogin: ClaudeCodeLoginProbe
     let runtimeSetup: RuntimeSetupRunner
@@ -73,6 +74,7 @@ final class AppEnvironment {
         self.openCodeRuntime = openCodeRuntime
         self.openCodeService = openCodeService
         claudeCodeRuntime = Self.makeClaudeCodeRuntime(testing: testing)
+        agentCLIRuntime = Self.makeAgentCLIRuntime(testing: testing)
         // Tests must never read the user's own agent config.
         customRuntime = CustomCLIRuntime(config: testing.isRunningTests ? nil : Self.loadCustomAgentConfig())
         claudeCodeLogin = ClaudeCodeLoginProbe()
@@ -106,6 +108,10 @@ final class AppEnvironment {
                 projectsDirectory: Self.claudeProjectsDirectory(testing: testing),
                 hooks: claudeCodeHooks,
                 runtime: { [claudeCodeRuntime] in try claudeCodeRuntime.activeEntry() }
+            ),
+            AgentCLIAgent(
+                sessionsDirectory: Self.agentCLISessionsDirectory(testing: testing),
+                runtime: { [agentCLIRuntime] in try agentCLIRuntime.activeEntry() }
             ),
             CustomCLIAgent(config: customRuntime.config, runtime: { [customRuntime] in try customRuntime.activeEntry() }),
         ])
@@ -161,11 +167,13 @@ final class AppEnvironment {
         observeTerminalPreferences()
         openCodeRuntime.customExecutablePath = { [preferences] in preferences.executablePath(for: .opencode) }
         claudeCodeRuntime.customExecutablePath = { [preferences] in preferences.executablePath(for: .claudeCode) }
+        agentCLIRuntime.customExecutablePath = { [preferences] in preferences.executablePath(for: .agentCLI) }
         piRuntime.refresh()
         customRuntime.refresh()
         preferences.isCustomAgentAvailable = customRuntime.config != nil
         if !testing.isRunningTests || testing.fakeOpenCode != nil { openCodeRuntime.refresh() }
         if !testing.isRunningTests || testing.fakeClaudeCode != nil { claudeCodeRuntime.refresh() }
+        if !testing.isRunningTests { agentCLIRuntime.refresh() }
         // The listener must be up before a resume, which has no prepare step.
         if !testing.isUnitTesting, preferences.enabledAgents.contains(.claudeCode) { Task { await claudeCodeHooks.start() } }
         guard !testing.isRunningTests else { return }
@@ -213,6 +221,7 @@ final class AppEnvironment {
         case .pi: piRuntime
         case .opencode: openCodeRuntime
         case .claudeCode: claudeCodeRuntime
+        case .agentCLI: agentCLIRuntime
         case .custom: customRuntime
         }
     }
@@ -249,6 +258,20 @@ final class AppEnvironment {
     private static func claudeProjectsDirectory(testing: TestingConfiguration) -> URL {
         guard testing.isRunningTests else { return ClaudeSessionLocator.defaultProjectsDirectory() }
         return ClaudeSessionLocator.defaultProjectsDirectory(home: testing.uiTestingRoot ?? FileManager.default.temporaryDirectory)
+    }
+
+    private static func makeAgentCLIRuntime(testing: TestingConfiguration) -> UserInstalledRuntime {
+        guard testing.isRunningTests else { return UserInstalledRuntime(package: .agentCLI) }
+        let home = testing.uiTestingRoot ?? FileManager.default.temporaryDirectory
+        return UserInstalledRuntime(package: .agentCLI.withoutKnownPaths(), environment: [pathEnvKey: ""], homeDirectory: home)
+    }
+
+    /// Tests must never read or delete under the real ~/.local/state.
+    static func agentCLISessionsDirectory(testing: TestingConfiguration) -> URL {
+        guard testing.isRunningTests else {
+            return AgentCLIAgent.defaultSessionsDirectory(environment: LaunchEnvironment.shared.values)
+        }
+        return AgentCLIAgent.defaultSessionsDirectory(environment: [:], home: testing.uiTestingRoot ?? FileManager.default.temporaryDirectory)
     }
 
     private static func makeOpenCode(testing: TestingConfiguration) -> (runtime: UserInstalledRuntime, service: OpenCodeService) {

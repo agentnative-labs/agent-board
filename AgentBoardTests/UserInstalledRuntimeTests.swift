@@ -142,6 +142,72 @@ struct UserInstalledRuntimeTests {
         #expect(runner.callCount == 1)
     }
 
+    @Test(arguments: [
+        (AgentPackage.opencode, ["--version"]),
+        (AgentPackage.claudeCode, ["--version"]),
+        (AgentPackage.agentCLI, ["version"]),
+    ])
+    func versionArgumentsComeFromThePackage(_ package: AgentPackage, expected: [String]) async throws {
+        let runner = StubCommandRunner(onArguments: { #expect($0 == expected) }) {
+            CommandResult(exitCode: 0, stdout: "0.1.2\n", stderr: "", timedOut: false)
+        }
+        let runtime = try await refreshedRuntime(package: package, runner: runner)
+
+        #expect(runner.callCount == 1)
+        #expect(runtime.status == .ready(version: "0.1.2"))
+    }
+
+    @Test(arguments: [
+        (AgentPackage.opencode, AgentRuntimeStatus.missing),
+        (AgentPackage.claudeCode, AgentRuntimeStatus.missing),
+        (AgentPackage.agentCLI, AgentRuntimeStatus.ready(version: "dev")),
+    ])
+    func anUnnumberedVersionCountsOnlyForAgentCLI(_ package: AgentPackage, expected: AgentRuntimeStatus) async throws {
+        let runner = StubCommandRunner { CommandResult(exitCode: 0, stdout: "\n  dev \nmore\n", stderr: "", timedOut: false) }
+
+        #expect(try await refreshedRuntime(package: package, runner: runner).status == expected)
+    }
+
+    @Test(arguments: [
+        CommandResult(exitCode: 1, stdout: "dev\n", stderr: "", timedOut: false),
+        CommandResult(exitCode: 0, stdout: " \n", stderr: "", timedOut: false),
+    ])
+    func agentCLIWithoutAUsableVersionIsMissing(_ result: CommandResult) async throws {
+        #expect(try await refreshedRuntime(package: .agentCLI, runner: StubCommandRunner { result }).status == .missing)
+    }
+
+    @Test func withoutKnownPathsNeverFindsARealInstall() async throws {
+        let package = AgentPackage.agentCLI.withoutKnownPaths()
+        guard case .userInstalled(let executableName, _) = AgentPackage.agentCLI.installation else {
+            Issue.record("agent-cli is user-installed")
+            return
+        }
+        #expect(package.installation == .userInstalled(executableName: executableName, knownPaths: []))
+
+        let home = try makeDirectory(withExecutable: false)
+        let runner = StubCommandRunner { Issue.record("nothing should run without an executable"); return nil }
+        let runtime = UserInstalledRuntime(
+            package: package,
+            runner: runner,
+            environment: ["PATH": ""],
+            homeDirectory: home
+        )
+
+        runtime.refresh()
+        await runtime.refreshTask?.value
+
+        #expect(runtime.status == .missing)
+    }
+
+    private func refreshedRuntime(package: AgentPackage, runner: StubCommandRunner) async throws -> UserInstalledRuntime {
+        let directory = try makeDirectory(withExecutable: true)
+        let runtime = UserInstalledRuntime(package: package, runner: runner, environment: [:], homeDirectory: directory)
+        runtime.customExecutablePath = { directory.appendingPathComponent("opencode").path }
+        runtime.refresh()
+        await runtime.refreshTask?.value
+        return runtime
+    }
+
     private func makeRuntime(directory: URL, runner: StubCommandRunner) -> UserInstalledRuntime {
         UserInstalledRuntime(package: .opencode, runner: runner, environment: ["PATH": directory.path], homeDirectory: directory)
     }

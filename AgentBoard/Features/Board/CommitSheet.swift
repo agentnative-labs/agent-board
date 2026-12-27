@@ -147,8 +147,9 @@ struct CommitSheet: View {
     private var generateButton: some View {
         let preferences = environment.preferences
         let selected = preferences.commitMessageAgent
+        let choices = preferences.commitMessageAgentChoices
         return Menu {
-            ForEach(preferences.commitMessageAgentChoices, id: \.self) { kind in
+            ForEach(choices, id: \.self) { kind in
                 Toggle(kind.title, isOn: Binding(
                     get: { preferences.commitMessageAgent == kind },
                     set: { _ in
@@ -173,8 +174,8 @@ struct CommitSheet: View {
         .controlSize(.small)
         .menuIndicator(.visible)
         .fixedSize()
-        .help(Self.generateHelp(selected))
-        .disabled(!canEditMessage)
+        .help(choices.isEmpty ? CommitMessagesSection.noGeneratorCaption : Self.generateHelp(selected))
+        .disabled(!canEditMessage || choices.isEmpty)
         .accessibilityIdentifier(AccessibilityID.commitGenerate)
     }
 

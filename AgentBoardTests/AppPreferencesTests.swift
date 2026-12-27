@@ -280,10 +280,71 @@ struct AppPreferencesTests {
         #expect(AppPreferences(database: database).promptTemplates.isEmpty)
     }
 
-    @Test func enabledAgentsDefaultToAll() throws {
+    @Test func enabledAgentsDefaultToAllButAgentCLI() throws {
         let preferences = AppPreferences(database: try makeDatabase())
-        #expect(preferences.enabledAgents == Set(AgentKind.toggleable))
-        #expect(preferences.agentChoices == AgentKind.toggleable)
+        #expect(preferences.enabledAgents == [.pi, .opencode, .claudeCode])
+        #expect(preferences.agentChoices == AgentKind.enabledByDefault)
+    }
+
+    @Test func aStoredSetWithoutAgentCLIKeepsItOff() throws {
+        let database = try makeDatabase()
+        try SettingsRepository(database: database).set(.enabledAgents, value: "[\"claude-code\",\"opencode\",\"pi\"]")
+
+        #expect(AppPreferences(database: database).enabledAgents == [.pi, .opencode, .claudeCode])
+    }
+
+    @Test func enablingAgentCLISurvivesAReload() throws {
+        let database = try makeDatabase()
+        AppPreferences(database: database).enabledAgents.insert(.agentCLI)
+
+        let reloaded = AppPreferences(database: database)
+        #expect(reloaded.enabledAgents == Set(AgentKind.toggleable))
+        #expect(reloaded.agentChoices == AgentKind.toggleable)
+    }
+
+    @Test func agentCLIIsListedOnlyWhileEnabled() throws {
+        let preferences = AppPreferences(database: try makeDatabase())
+        #expect(preferences.listedAgents == [.pi, .opencode, .claudeCode])
+
+        preferences.enabledAgents = [.agentCLI]
+        #expect(preferences.listedAgents == [.pi, .opencode, .claudeCode, .agentCLI])
+
+        preferences.enabledAgents = [.pi]
+        #expect(preferences.listedAgents == [.pi, .opencode, .claudeCode])
+    }
+
+    @Test func commitMessageAgentSkipsAgentCLIWhenItIsTheFirstEnabled() throws {
+        let database = try makeDatabase()
+        let preferences = AppPreferences(database: database)
+        // agent-cli alone leaves Pi stored; adding a generating agent then moves the choice to it.
+        preferences.enabledAgents = [.agentCLI]
+        #expect(preferences.defaultAgent == .agentCLI)
+        preferences.enabledAgents = [.agentCLI, .claudeCode]
+
+        #expect(preferences.commitMessageAgent == .claudeCode)
+        #expect(AppPreferences(database: database).commitMessageAgent == .claudeCode)
+    }
+
+    @Test func aStoredCommitAgentThatCannotGenerateIsReplacedOnInit() throws {
+        let database = try makeDatabase()
+        let settings = SettingsRepository(database: database)
+        try settings.set(.enabledAgents, value: "[\"agent-cli\",\"opencode\"]")
+        try settings.set(.commitMessageAgent, value: AgentKind.agentCLI.rawValue)
+
+        #expect(AppPreferences(database: database).commitMessageAgent == .opencode)
+        #expect(settings.get(.commitMessageAgent) == AgentKind.opencode.rawValue)
+    }
+
+    @Test func commitMessageAgentIsUnchangedWhenNoAgentCanGenerate() throws {
+        let database = try makeDatabase()
+        let preferences = AppPreferences(database: database)
+        preferences.commitMessageAgent = .opencode
+
+        preferences.enabledAgents = [.agentCLI]
+
+        #expect(preferences.commitMessageAgentChoices.isEmpty)
+        #expect(preferences.commitMessageAgent == .opencode)
+        #expect(AppPreferences(database: database).commitMessageAgent == .opencode)
     }
 
     @Test func customAgentIsOfferedOnlyWhileAvailable() throws {
@@ -292,8 +353,8 @@ struct AppPreferencesTests {
         #expect(!preferences.listedAgents.contains(.custom))
 
         preferences.isCustomAgentAvailable = true
-        #expect(preferences.agentChoices == AgentKind.allCases)
-        #expect(preferences.listedAgents == AgentKind.allCases)
+        #expect(preferences.agentChoices == AgentKind.enabledByDefault + [.custom])
+        #expect(preferences.listedAgents == AgentKind.enabledByDefault + [.custom])
         #expect(!preferences.commitMessageAgentChoices.contains(.custom))
     }
 
@@ -377,11 +438,11 @@ struct AppPreferencesTests {
         #expect(SettingsRepository(database: database).get(.commitMessageAgent) == AgentKind.claudeCode.rawValue)
     }
 
-    @Test func invalidStoredEnabledAgentsFallBackToAll() throws {
+    @Test func invalidStoredEnabledAgentsFallBackToTheDefault() throws {
         for stored in ["not json", "[]", "[\"unknown\"]"] {
             let database = try makeDatabase()
             try SettingsRepository(database: database).set(.enabledAgents, value: stored)
-            #expect(AppPreferences(database: database).enabledAgents == Set(AgentKind.toggleable))
+            #expect(AppPreferences(database: database).enabledAgents == Set(AgentKind.enabledByDefault))
         }
     }
 

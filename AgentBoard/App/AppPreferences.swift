@@ -248,9 +248,7 @@ final class AppPreferences {
             }
             guard enabledAgents != oldValue else { return }
             // A disabled agent is no longer offered in Settings, so the stored choice must not keep driving commit messages.
-            if !enabledAgents.contains(commitMessageAgent) {
-                commitMessageAgent = defaultAgent
-            }
+            keepCommitMessageAgentValid()
             let raw = enabledAgents.map(\.rawValue).sorted()
             guard let data = try? JSONEncoder().encode(raw), let json = String(data: data, encoding: .utf8) else { return }
             try? settingsRepository.set(.enabledAgents, value: json)
@@ -285,7 +283,7 @@ final class AppPreferences {
 
     /// Agents listed in pickers at all, enabled or greyed out.
     var listedAgents: [AgentKind] {
-        AgentKind.allCases.filter { $0.hasSettingsToggle || isCustomAgentAvailable }
+        AgentKind.allCases.filter { agentChoices.contains($0) || $0.staysListedWhileDisabled }
     }
 
     var commitMessageAgentChoices: [AgentKind] {
@@ -380,9 +378,14 @@ final class AppPreferences {
         enabledAgents = Self.decodeEnabledAgents(settingsRepository.get(.enabledAgents))
         agentExecutablePaths = Self.decodeExecutablePaths(settingsRepository.get(.agentExecutablePaths))
         // The enabled set can change while the app is closed, and observers do not fire during init.
-        if !enabledAgents.contains(commitMessageAgent) {
-            commitMessageAgent = defaultAgent
-        }
+        keepCommitMessageAgentValid()
+    }
+
+    /// Unchanged when no enabled agent can generate; the views then switch Generate off.
+    private func keepCommitMessageAgentValid() {
+        let choices = commitMessageAgentChoices
+        guard !choices.contains(commitMessageAgent), let fallback = choices.first else { return }
+        commitMessageAgent = fallback
     }
 
     static func decodeExecutablePaths(_ json: String?) -> [AgentKind: String] {
@@ -397,13 +400,13 @@ final class AppPreferences {
     }
 
     static func decodeEnabledAgents(_ json: String?) -> Set<AgentKind> {
-        let all = Set(AgentKind.toggleable)
+        let fallback = Set(AgentKind.enabledByDefault)
         guard let data = json?.data(using: .utf8),
               let stored = try? JSONDecoder().decode([String].self, from: data)
-        else { return all }
+        else { return fallback }
         // Unknown raw values (an agent removed in a later version) are dropped.
-        let kinds = Set(stored.compactMap(AgentKind.init(rawValue:))).intersection(all)
-        return kinds.isEmpty ? all : kinds
+        let kinds = Set(stored.compactMap(AgentKind.init(rawValue:))).intersection(AgentKind.toggleable)
+        return kinds.isEmpty ? fallback : kinds
     }
 
     private static func decodeTemplates(_ json: String?) -> [PromptTemplate] {

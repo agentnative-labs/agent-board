@@ -69,6 +69,7 @@ enum AccessibilityID {
     static let projectDefaultAgentPicker = "projectDefaultAgentPicker"
     static let openCodeRefresh = "openCodeRefresh"
     static let claudeCodeRefresh = "claudeCodeRefresh"
+    static let agentCLIRefresh = "agentCLIRefresh"
     static let claudeDefaultAgentField = "claudeDefaultAgentField"
     static let terminalStop = "terminalStop"
     static let terminalInterrupt = "terminalInterrupt"

@@ -82,7 +82,7 @@ View > Command Palette... (record a key for it in Settings > Shortcuts) opens a 
 
 ## Agents
 
-AgentBoard runs Pi (installed by AgentBoard), OpenCode or Claude Code (both installed by you, see Settings > OpenCode and Settings > Claude Code). The project default applies to new tasks; the preparation sheet can override it per task. OpenCode tasks need its background service, which AgentBoard starts on demand; their sessions live in OpenCode's own database and are deleted through it. Claude Code tasks run the `claude` binary found at ~/.local/bin/claude or on your shell PATH; sign in once by running `claude` and `/login` in any terminal. Their sessions are the JSONL files under ~/.claude/projects; deleting a task deletes that file. The first launch in a new worktree shows Claude Code's trust question in the terminal; answer it there. A few strings stay Pi-flavoured on purpose: the quit dialog, the orphaned "Pi processes" banner, "Stop the running Pi session" and "Pi needs your input".
+AgentBoard runs Pi (installed by AgentBoard), OpenCode, Claude Code or agent-cli (installed by you, see their Settings tabs). agent-cli is off until you enable it in Settings > agent-cli. The project default applies to new tasks; the preparation sheet can override it per task. OpenCode tasks need its background service, which AgentBoard starts on demand; their sessions live in OpenCode's own database and are deleted through it. Claude Code tasks run the `claude` binary found at ~/.local/bin/claude or on your shell PATH; sign in once by running `claude` and `/login` in any terminal. Their sessions are the JSONL files under ~/.claude/projects; deleting a task deletes that file. The first launch in a new worktree shows Claude Code's trust question in the terminal; answer it there. agent-cli tasks keep one JSON file per session under ~/.local/state/agent-cli/sessions (or `$XDG_STATE_HOME/agent-cli/sessions`); deleting a task deletes that file. AgentBoard does not read it yet, so an agent-cli task has no session summary, no Copy Last Reply and no conversation in a migration summary. A few strings stay Pi-flavoured on purpose: the quit dialog, the orphaned "Pi processes" banner, "Stop the running Pi session" and "Pi needs your input".
 
 ## Preparation sheet
 
@@ -92,7 +92,7 @@ Opens after a Backlog to In Progress move, or from Prepare and Start Pi...
 | --- | --- |
 | Initial Prompt | Editable. Saved to the task when Pi starts. Empty is allowed: Pi starts without an initial message. |
 | Plan first | Appends the plan-first text (Settings > General) to the prompt sent to Pi. The stored task prompt stays unchanged. The checkbox state is remembered. |
-| Agent | Pi, OpenCode or Claude Code. Locked once the task has a session; Start Fresh unlocks it. A dropdown replaces the segments when more than three agents are enabled. |
+| Agent | Pi, OpenCode, Claude Code or, once enabled in Settings, agent-cli. Locked once the task has a session; Start Fresh unlocks it. It is always a dropdown menu. |
 | Run in | Current Working Tree (always the default) or New Worktree. New Worktree is disabled for folders that are not Git repositories. |
 | Status line | "Checking working tree...", then "Ready to start." or a warning. |
 
@@ -214,7 +214,7 @@ Open from the sidebar footer Settings button or AgentBoard > Settings.
 | Project view | Board or List, for every project. The project toolbar has the same switch. |
 | Prompt Templates | Named snippets. New Task and the preparation sheet show an Insert Template menu next to the prompt; inserting appends the template as a new paragraph. |
 | External Apps | Preferred Editor and Terminal for Open In menus. Defaults: Visual Studio Code, Terminal. |
-| Commit Messages | Generate with: Pi, OpenCode or Claude Code among the enabled agents. A disabled agent falls back to the first enabled agent. |
+| Commit Messages | Generate with: Pi, OpenCode or Claude Code among the enabled agents. A disabled agent falls back to the first enabled one of these. agent-cli cannot generate messages; when no enabled agent can, the choice is hidden and Generate in the commit sheet is off. |
 | Updates | Version, Check for Updates, last check time, Check automatically, Channel (Stable or Beta). |
 
 ### Terminal
@@ -243,7 +243,7 @@ Font, size, line height, cursor and Option changes apply to running terminals im
 
 ### Pi Runtime
 
-- Enabled: Pi can be switched off when another agent stays on; at least one agent is always enabled. While Pi is off, the board no longer shows the "Pi runtime is not installed" banner or the terminal progress hint, and this page stays available for installing or updating Pi. The first enabled agent (Pi, OpenCode, Claude Code) is the default for new projects.
+- Enabled: Pi can be switched off when another agent stays on; at least one agent is always enabled. While Pi is off, the board no longer shows the "Pi runtime is not installed" banner or the terminal progress hint, and this page stays available for installing or updating Pi. The first enabled agent (Pi, OpenCode, Claude Code, agent-cli) is the default for new projects.
 - Status, installed version, latest version and last check time.
 - Check for Updates, Install Latest (or Update to `<version>`), Rollback to `<previous version>`.
 - Previous Versions: Activate or Remove each (the active version and versions used by running sessions cannot be removed).
@@ -260,6 +260,10 @@ The Enabled toggle at the top decides whether the agent is offered in the prepar
 ### Claude Code
 
 The Enabled toggle at the top decides whether the agent is offered in the preparation and project pickers; off greys it out there, existing tasks keep their agent. Shows whether Claude Code is installed, its version, the executable AgentBoard found (~/.local/bin/claude or your shell PATH) and the login state from `claude auth status`. The Executable path field overrides the lookup: empty means auto-detect, a set path is used without fallback. Refresh re-checks. Install (after a confirmation, runs the official installer in a terminal sheet) appears when Claude Code is missing, and Update (`claude update`) when it is found. AgentBoard does not sign in to Claude Code. Working and Idle come from the terminal title; Needs input comes from Claude Code hooks that AgentBoard adds for its own launches (no changes to your ~/.claude/settings.json). The Commit Messages Model field (a model name or alias, empty lets Claude Code choose) applies when Claude Code is selected in General. Default Agent (under Sessions) names an agent from ~/.claude/agents or the project's .claude/agents; new Claude Code sessions then start with `claude --agent <name>`, and the preparation and migration sheets show a "Start with agent <name>" checkbox to start a task without it. The sheet warns when no such agent file exists in either folder (built-in and plugin agents also trigger the warning; start anyway if you know the name), because Claude Code exits at once on an unknown agent. A resumed session keeps the agent it was started with. Empty means no agent and no checkbox.
+
+### agent-cli
+
+Off by default. The Enabled toggle at the top decides whether the agent is offered in the preparation and project pickers; off hides it there, existing tasks keep their agent. Shows whether agent-cli is installed, its version and the executable AgentBoard found (Homebrew, ~/.local/bin or your shell PATH). The Executable path field overrides that: empty means auto-detect, a set path is used without fallback. Refresh re-checks. Install and update agent-cli yourself.
 
 ## FAQ
 

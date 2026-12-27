@@ -33,6 +33,7 @@ The images come from `make screenshots`, which drives the app with demo data: [d
 - Pi, OpenCode and Claude Code. Each project has a default agent; the preparation sheet can override it per task. Pi is always available; turn OpenCode and Claude Code on or off in their Settings tab. A turned-off agent stays visible, greyed out, in the project and preparation pickers, and is left out of the commit agent choice and Migrate to.
 - Pi runs from AgentBoard's own install and uses `~/.pi/agent`, so sessions, extensions and logins carry over.
 - OpenCode and Claude Code are installed by you or by AgentBoard: when one is missing, its Settings tab offers Install, which runs the vendor's official installer in a terminal sheet after a confirmation. Update runs `opencode upgrade` or `claude update` in the same sheet. An Executable path field overrides auto-detection.
+- agent-cli: off by default and hidden from the pickers until you enable it in Settings > agent-cli. You install and update it yourself; AgentBoard finds it in Homebrew, `~/.local/bin` or on your shell `PATH`. It has no session summary, Copy Last Reply, commit messages or chat yet.
 - Custom CLI: any other terminal agent, described in `~/Library/Application Support/AgentBoard/custom-agent.json` and read at launch. It appears in the pickers only while that file is valid; it has no Settings tab and no commit messages. The agent must accept a session id that AgentBoard chooses, so AgentBoard can resume it:
 
   ```json
@@ -87,7 +88,7 @@ The images come from `make screenshots`, which drives the app with demo data: [d
 - Bundled Node 24 inside the app; Pi is launched by absolute path, never from `PATH`.
 - Pi is installed per version under Application Support with install, verify, activate, rollback and remove; a failed update keeps the active version.
 - OpenCode and Claude Code are found at their usual install paths or on your shell `PATH`, with Install and Update in Settings.
-- Your agent configuration is reused as is. AgentBoard only deletes: removing a task removes the session it created (`~/.pi/agent/sessions`, `~/.claude/projects`, or through the OpenCode service).
+- Your agent configuration is reused as is. AgentBoard only deletes: removing a task removes the session it created (`~/.pi/agent/sessions`, `~/.claude/projects`, `~/.local/state/agent-cli/sessions`, or through the OpenCode service).
 
 ### Portability
 
@@ -171,7 +172,7 @@ AgentBoard's own data is under `~/Library/Application Support/AgentBoard/`:
 | `custom-agent.json` | Optional Custom CLI agent, written by you |
 | `worktrees/<project-id>/<task-id>/` | Managed Git worktrees |
 
-Sessions stay where each agent keeps them: `~/.pi/agent/sessions/` for Pi, `~/.claude/projects/` for Claude Code, OpenCode's own database for OpenCode, the configured `sessionFile` for a Custom CLI. Deleting a project or task in AgentBoard deletes those tasks' sessions, after saying so in the confirmation. Repository files are never deleted; worktrees only when the confirmation lists them. Outside these folders AgentBoard writes nothing.
+Sessions stay where each agent keeps them: `~/.pi/agent/sessions/` for Pi, `~/.claude/projects/` for Claude Code, `~/.local/state/agent-cli/sessions/` for agent-cli, OpenCode's own database for OpenCode, the configured `sessionFile` for a Custom CLI. Deleting a project or task in AgentBoard deletes those tasks' sessions, after saying so in the confirmation. Repository files are never deleted; worktrees only when the confirmation lists them. Outside these folders AgentBoard writes nothing.
 
 ## Documentation
 
