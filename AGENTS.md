@@ -35,7 +35,7 @@ make site       # build the website into build/site and serve it on SITE_PORT (d
 | `AgentBoard/Services` | `AgentProcessManager` (asks the task's `AgentAdapter`, `PiAgent` today, for launch and session checks), `PTYSession`, `PiLaunchCommand`, `PiRuntimeManager`, Git, worktrees, notifications, `PiSessionLocator`; `Services/Conversation` holds the chat driver (`PiRPCDriver`) and `ConversationSession` |
 | `AgentBoard/Features` | SwiftUI screens: Board, Preparation, Projects (sidebar), Settings, TaskDetail (task details sheet), Terminal |
 | `AgentBoardTests` | One file per subject. Fakes live next to the tests that use them (`FakeGitService`, `FakeWorktreeService`, ...) |
-| `scripts` | `fetch-node.sh` (bundled Node, trimmed), `release.sh` (Sparkle appcast and deltas), `build-site.sh` (assembles the website) |
+| `scripts` | `fetch-node.sh` (bundled Node, trimmed), `release.sh` (Sparkle appcast and deltas), `build-site.sh` (assembles the website), `render-cask.sh` (Homebrew cask from `cask.rb.tmpl`), `publish-cask.sh` (pushes it to the tap after a stable release) |
 | `site` | Static landing page and in-browser demo (plain HTML/CSS/JS, no build tooling); the changelog is generated from GitHub Releases by `scripts/build-site.sh`, and `.github/workflows/site.yml` deploys it into `gh-pages` next to the appcast |
 | `docs` | `architecture.md`, `development.md`, `user-guide.md`, `testing.md`, `RELEASING.md` (starts with the beta release runbook) |
 

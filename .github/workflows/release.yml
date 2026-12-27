@@ -45,7 +45,29 @@ jobs:
     timeout-minutes: 90
     env:
       HAS_DEVELOPER_ID_CERT: ${{ secrets.DEVELOPER_ID_CERT_P12_BASE64 != '' }}
+      HAS_TAP_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN != '' }}
     steps:
+      # The cask job runs after publishing, so a missing token has to stop the run here.
+      - name: Require the tap token
+        if: inputs.channel == 'stable'
+        run: |
+          if [[ "$HAS_TAP_TOKEN" != "true" ]]; then
+            echo "::error::The TAP_GITHUB_TOKEN secret is missing; a stable release needs it to update the Homebrew cask. See docs/RELEASING.md"
+            exit 1
+          fi
+
+      - name: Require an x.y.z version
+        if: inputs.channel == 'stable'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          # Must match VERSION_PATTERN in scripts/render-cask.sh.
+          VERSION_PATTERN='^[0-9]+\.[0-9]+\.[0-9]+$'
+          if [[ ! "$VERSION" =~ $VERSION_PATTERN ]]; then
+            echo "::error::Stable versions must have three numeric parts (x.y.z) because the Homebrew cask requires it. See docs/RELEASING.md"
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -141,3 +163,30 @@ jobs:
       - name: Remove signing keychain
         if: always() && env.HAS_DEVELOPER_ID_CERT == 'true'
         run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+
+  cask:
+    needs: release
+    if: inputs.channel == 'stable'
+    # publish-cask.sh needs codesign and ditto.
+    runs-on: macos-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      # No ref: inputs.ref can be an old tag that does not have the cask scripts.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download the published zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern "AgentBoard-$VERSION.zip" --dir "$RUNNER_TEMP"
+
+      - name: Publish the Homebrew cask
+        env:
+          TAP_GITHUB_TOKEN: ${{ secrets.TAP_GITHUB_TOKEN }}
+        run: ZIP_PATH="$RUNNER_TEMP/AgentBoard-$VERSION.zip" scripts/publish-cask.sh

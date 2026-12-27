@@ -1,6 +1,6 @@
 # Releasing AgentBoard
 
-Releases are built by `.github/workflows/release.yml` in [`agentnative-labs/agent-board`](https://github.com/agentnative-labs/agent-board). It runs `scripts/release.sh`, creates the GitHub Release `v<version>` with `AgentBoard-<version>.zip`, and publishes the Sparkle feed to the `gh-pages` branch.
+Releases are built by `.github/workflows/release.yml` in [`agentnative-labs/agent-board`](https://github.com/agentnative-labs/agent-board). It runs `scripts/release.sh`, creates the GitHub Release `v<version>` with `AgentBoard-<version>.zip`, and publishes the Sparkle feed to the `gh-pages` branch. A stable run then updates the [Homebrew cask](#homebrew-cask).
 
 Once GitHub Pages is enabled for `gh-pages` (see One-time setup), the feed is served at `https://agentnative-labs.github.io/agent-board/appcast.xml` (the `SUFeedURL` in `project.yml`).
 
@@ -62,7 +62,7 @@ For a coding agent asked to cut a version: run steps 1 to 5, report the run URL 
    curl -s https://agentnative-labs.github.io/agent-board/appcast.xml | rg -A4 "<title><version></title>"
    ```
 
-If the run fails before "Create GitHub Release", fix the cause and start it again with the same version. If the GitHub Release `v<version>` already exists, use the next version instead. A stable release is the same flow with `channel=stable`.
+If the run fails before "Create GitHub Release", fix the cause and start it again with the same version. If the GitHub Release `v<version>` already exists, use the next version instead. A stable release is the same flow with `channel=stable`; it also needs the `TAP_GITHUB_TOKEN` secret and a three-part version, see [Homebrew cask](#homebrew-cask).
 
 ## One-time setup
 
@@ -84,6 +84,7 @@ If the run fails before "Create GitHub Release", fix the cause and start it agai
    Paste the file contents into the secret, then delete the file. Back up the key: losing it means existing installs can never verify another update.
 5. Run the workflow once (step "Cutting a release"). It creates the `gh-pages` branch.
 6. In repo Settings > Pages, set the source to "Deploy from a branch", branch `gh-pages`, folder `/ (root)`.
+7. For stable releases, create a fine-grained personal access token with resource owner `agentnative-labs`, access to the `agentnative-labs/homebrew-tap` repository only, and the repository permission Contents: Read and write. Store it as the repository secret `TAP_GITHUB_TOKEN` in `agent-board`, and renew it before it expires.
 
 ### Optional: Developer ID signing and notarization
 
@@ -111,6 +112,33 @@ Requires a paid Apple Developer account. When `DEVELOPER_ID_CERT_P12_BASE64` is 
 Both channels share one feed, `appcast.xml`. Moving the feed to Cloudflare Pages or R2 is a possible future alternative to GitHub Pages; only `SUFeedURL` and the publish step would change. Beta items carry `<sparkle:channel>beta</sparkle:channel>`. Sparkle ignores them unless the app's channel picker is set to Beta. `release.sh` downloads the published feed first, and `generate_appcast` keeps its existing items, so no `releases/` folder is needed on `gh-pages`. Sparkle keeps the newest 3 items per branch by default.
 
 `release.sh` also downloads the previous two release archives from GitHub Releases, and `generate_appcast` builds `.delta` files against them. The deltas are uploaded to the new GitHub Release next to the zip, and Sparkle falls back to the full zip when no delta matches the installed build. The first release after enabling this still downloads the full zip, because no delta exists yet for the installed build. `generate_appcast` rewrites every rescanned archive's URL under the new `--download-url-prefix`, so `release.sh` rebuilds each previous zip URL from its file name (`v<version>/AgentBoard-<version>.zip`) instead of trusting the feed, and after generation rewrites the zip enclosures back to their own version folders. Deltas stay under the new version, where they are uploaded.
+
+## Homebrew cask
+
+Users install with `brew install --cask agentnative-labs/tap/agent-board`. The `cask` job in `release.yml` runs on stable releases only, after the GitHub Release and the appcast are published; a beta run never touches the tap. It downloads the published zip, and `scripts/publish-cask.sh` computes its sha256, renders `scripts/cask.rb.tmpl` and pushes `Casks/agent-board.rb` to `agentnative-labs/homebrew-tap`. Edit the template, never the file in the tap.
+
+Stable versions must be three numeric parts, `x.y.z`, because the cask requires it. A stable run with any other version stops before anything is built or published. Beta versions are not restricted.
+
+While releases are not notarized, the cask contains a step that removes the quarantine flag. The script checks the app in the zip and leaves that step out once the build is notarized and stapled.
+
+When something goes wrong:
+
+- **`TAP_GITHUB_TOKEN` is missing:** a stable run fails in its first step, before anything is built or published. Add the secret and start the run again.
+- **The token is expired or cannot write to the tap:** only the `cask` job fails, and by then the GitHub Release and the appcast are already published. Fix the secret, then use "Re-run failed jobs" on that run: only `cask` runs again. Do not use "Re-run all jobs", which would build and publish the release again. A re-run uses the workflow and scripts of the original commit, so a bug in the scripts needs a fix on `main` and the next patch version.
+- **The website changelog is stale:** the Site workflow deploys only after a Release run that succeeded, so a failed `cask` job holds it back. It follows when the re-run succeeds; to refresh it sooner, run Site by hand.
+- **The version is lower than the one in the tap:** the script refuses it. For a deliberate downgrade, run `scripts/publish-cask.sh` locally; the workflow has no input for it. The run needs `VERSION`, `ZIP_PATH` (the zip downloaded from that release), `ALLOW_DOWNGRADE=1` and `TAP_GITHUB_TOKEN` exported in your shell from your own copy of the token. GitHub does not show a stored secret again, so without a copy you need a new token (see One-time setup, step 7).
+
+  ```sh
+  gh release download v<version> -R agentnative-labs/agent-board --pattern "AgentBoard-<version>.zip" --dir <download dir>
+  read -rs TAP_GITHUB_TOKEN && export TAP_GITHUB_TOKEN    # paste the token, then press Return
+  ALLOW_DOWNGRADE=1 VERSION=<version> ZIP_PATH=<download dir>/AgentBoard-<version>.zip scripts/publish-cask.sh
+  ```
+
+To see what would be published without a token or a push:
+
+```sh
+DRY_RUN=1 VERSION=<version> ZIP_PATH=<path to AgentBoard-<version>.zip> scripts/publish-cask.sh
+```
 
 ## Website
 

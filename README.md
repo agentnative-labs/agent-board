@@ -112,10 +112,29 @@ No global Node or Pi install is needed. If you already use Pi, AgentBoard reuses
 
 ## Install
 
+Install with [Homebrew](#homebrew), or by hand:
+
 1. Download the newest `AgentBoard-<version>.zip` from [Releases](https://github.com/agentnative-labs/agent-board/releases).
 2. Unzip and move `AgentBoard.app` to `/Applications`.
 3. Open it. On first open, macOS shows "AgentBoard Not Opened" because it cannot verify the app. Open System Settings > Privacy & Security, click Open Anyway next to the AgentBoard message, and confirm. This happens because releases are ad-hoc signed without a paid Apple Developer account. It is needed once per install.
 4. In Settings > Pi Runtime, click Install Latest to install Pi. For OpenCode or Claude Code, use Install in their Settings tab, or install them yourself.
+
+### Homebrew
+
+```sh
+brew install --cask agentnative-labs/tap/agent-board
+```
+
+The cask removes the quarantine flag from the ad-hoc signed app, so the Open Anyway step is not needed. Then install Pi as in step 4 above. The tap only carries stable releases.
+
+The app keeps updating itself. `brew upgrade` also upgrades it, but only when the installed app is older than the version in the tap; set `HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1` to leave updates to the app. Quit AgentBoard before a Homebrew upgrade or uninstall: Homebrew asks it to quit, but continues after 10 seconds even if the app is still running.
+
+```sh
+brew uninstall --cask agent-board         # removes the app, keeps your data
+brew uninstall --zap --cask agent-board   # also deletes your data
+```
+
+**`--zap` deletes `~/Library/Application Support/AgentBoard`**: the board database, the task worktrees with any uncommitted work in them, and the installed Pi runtime.
 
 ### Updates
 
