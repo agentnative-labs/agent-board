@@ -117,8 +117,8 @@ private struct GeneralSettingsView: View {
 struct CommitMessagesSection: View {
     private static let title = "Commit Messages"
     private static let pickerTitle = "Generate with"
-    static let noGeneratorCaption = "No enabled agent can draft commit messages. Enable Pi, OpenCode or Claude Code."
-    private static let caption = "Drafts the message in the Changes panel. Pi uses the model and extensions under Pi Runtime, Claude Code the model under Claude Code, OpenCode its default model through the background service."
+    static let noGeneratorCaption = "No enabled agent can draft commit messages. Enable Pi, OpenCode, Claude Code or agent-cli."
+    private static let caption = "Drafts the message in the Changes panel. Pi uses the model and extensions under Pi Runtime, Claude Code the model under Claude Code, agent-cli the model under agent-cli, OpenCode its default model through the background service."
 
     @Environment(AppEnvironment.self) private var environment
 

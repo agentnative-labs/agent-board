@@ -5,6 +5,10 @@ struct AgentCLIAgent: AgentAdapter {
     static let sessionIDFlag = "--session-id"
     static let resumeFlag = "--resume"
     static let endOfOptions = "--"
+    /// One element with its value, so a name starting with `-` is not read as another flag.
+    static let agentFlagPrefix = "--agent="
+    /// Must match `DefaultName` in agent-cli's internal/agent/definition.go.
+    static let builtinAgentName = "default"
     static let stateHomeKey = "XDG_STATE_HOME"
     private static let defaultStateRelativePath = ".local/state"
     private static let sessionsRelativePath = "agent-cli/sessions"
@@ -46,9 +50,12 @@ struct AgentCLIAgent: AgentAdapter {
     func launchCommand(mode: AgentLaunchMode, cwd: URL) throws -> (command: AgentLaunchCommand, runtimeVersion: String) {
         try validate(mode.sessionID)
         let arguments = switch mode {
-        case .newSession(let sessionID, _, let initialPrompt, _):
+        case .newSession(let sessionID, _, let initialPrompt, let agentProfile):
             // The prompt stays last, after `--`, so a leading `-` is not read as an option.
-            [Self.sessionIDFlag, sessionID] + (initialPrompt.map { [Self.endOfOptions, $0] } ?? [])
+            [Self.sessionIDFlag, sessionID]
+                + (agentProfile.map { [Self.agentFlagPrefix + $0] } ?? [])
+                + (initialPrompt.map { [Self.endOfOptions, $0] } ?? [])
+        // agent-cli stores the agent in the session file and resumes with it.
         case .resume(let sessionID, _):
             [Self.resumeFlag, sessionID]
         }
@@ -79,9 +86,30 @@ struct AgentCLIAgent: AgentAdapter {
         try FileManager.default.removeItem(at: file)
     }
 
-    func readSessionSummary(id: String, cwd: URL) async -> SessionSummary? { nil }
+    func readSessionSummary(id: String, cwd: URL) async -> SessionSummary? {
+        await readSessionFile(id: id) { try AgentCLISessionReader.read(file: $0) }
+    }
 
-    func readSessionTranscript(id: String, cwd: URL) async -> SessionTranscript? { nil }
+    func readSessionTranscript(id: String, cwd: URL) async -> SessionTranscript? {
+        await readSessionFile(id: id) { try AgentCLISessionReader.transcript(file: $0) }
+    }
+
+    private func readSessionFile<Content: Sendable>(
+        id: String,
+        read: @escaping @Sendable (URL) throws -> Content
+    ) async -> Content? {
+        await Task.detached(priority: .utility) {
+            guard let file = existingSessionFile(id: id) else { return nil }
+            do {
+                return try read(file)
+            } catch AgentCLISessionReaderError.unsupportedVersion(let version) {
+                Diagnostics.runtime.error("Unsupported agent-cli session version \(version, privacy: .public) for \(id, privacy: .public)")
+                return nil
+            } catch {
+                return nil
+            }
+        }.value
+    }
 
     private func existingSessionFile(id: String) -> URL? {
         guard UUID(uuidString: id) != nil else { return nil }

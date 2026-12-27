@@ -313,38 +313,24 @@ struct AppPreferencesTests {
         #expect(preferences.listedAgents == [.pi, .opencode, .claudeCode])
     }
 
-    @Test func commitMessageAgentSkipsAgentCLIWhenItIsTheFirstEnabled() throws {
+    @Test func commitMessageAgentFollowsToAgentCLIWhenItIsTheOnlyEnabledOne() throws {
         let database = try makeDatabase()
         let preferences = AppPreferences(database: database)
-        // agent-cli alone leaves Pi stored; adding a generating agent then moves the choice to it.
-        preferences.enabledAgents = [.agentCLI]
-        #expect(preferences.defaultAgent == .agentCLI)
-        preferences.enabledAgents = [.agentCLI, .claudeCode]
 
-        #expect(preferences.commitMessageAgent == .claudeCode)
-        #expect(AppPreferences(database: database).commitMessageAgent == .claudeCode)
+        preferences.enabledAgents = [.agentCLI]
+
+        #expect(preferences.commitMessageAgent == .agentCLI)
+        #expect(AppPreferences(database: database).commitMessageAgent == .agentCLI)
     }
 
     @Test func aStoredCommitAgentThatCannotGenerateIsReplacedOnInit() throws {
         let database = try makeDatabase()
         let settings = SettingsRepository(database: database)
-        try settings.set(.enabledAgents, value: "[\"agent-cli\",\"opencode\"]")
-        try settings.set(.commitMessageAgent, value: AgentKind.agentCLI.rawValue)
+        try settings.set(.enabledAgents, value: "[\"opencode\"]")
+        try settings.set(.commitMessageAgent, value: AgentKind.custom.rawValue)
 
         #expect(AppPreferences(database: database).commitMessageAgent == .opencode)
         #expect(settings.get(.commitMessageAgent) == AgentKind.opencode.rawValue)
-    }
-
-    @Test func commitMessageAgentIsUnchangedWhenNoAgentCanGenerate() throws {
-        let database = try makeDatabase()
-        let preferences = AppPreferences(database: database)
-        preferences.commitMessageAgent = .opencode
-
-        preferences.enabledAgents = [.agentCLI]
-
-        #expect(preferences.commitMessageAgentChoices.isEmpty)
-        #expect(preferences.commitMessageAgent == .opencode)
-        #expect(AppPreferences(database: database).commitMessageAgent == .opencode)
     }
 
     @Test func customAgentIsOfferedOnlyWhileAvailable() throws {
@@ -499,13 +485,49 @@ struct AppPreferencesTests {
     @Test func claudeDefaultAgentRoundTripsAndNormalizes() throws {
         let database = try makeDatabase()
         let first = AppPreferences(database: database)
-        #expect(first.claudeLaunchAgent == nil)
+        #expect(first.launchAgentProfile(for: .claudeCode) == nil)
         first.claudeDefaultAgent = "  \n"
-        #expect(first.claudeLaunchAgent == nil)
+        #expect(first.launchAgentProfile(for: .claudeCode) == nil)
         first.claudeDefaultAgent = " architect "
-        #expect(first.claudeLaunchAgent == "architect")
+        #expect(first.launchAgentProfile(for: .claudeCode) == "architect")
 
         #expect(AppPreferences(database: database).claudeDefaultAgent == " architect ")
+    }
+
+    @Test func agentCLICommitMessageModelRoundTripsAndNormalizes() throws {
+        let database = try makeDatabase()
+        let first = AppPreferences(database: database)
+        #expect(first.agentCLICommitMessageModel == "")
+        first.agentCLICommitMessageModel = "  \n"
+        #expect(first.agentCLIHeadlessModel == nil)
+        first.agentCLICommitMessageModel = " x "
+        #expect(first.agentCLIHeadlessModel == "x")
+
+        #expect(AppPreferences(database: database).agentCLICommitMessageModel == " x ")
+    }
+
+    @Test func agentCLIDefaultAgentRoundTripsAndNormalizes() throws {
+        let database = try makeDatabase()
+        let first = AppPreferences(database: database)
+        #expect(first.launchAgentProfile(for: .agentCLI) == nil)
+        first.agentCLIDefaultAgent = "  \n"
+        #expect(first.launchAgentProfile(for: .agentCLI) == nil)
+        first.agentCLIDefaultAgent = " reviewer "
+        #expect(first.launchAgentProfile(for: .agentCLI) == "reviewer")
+
+        let reloaded = AppPreferences(database: database)
+        #expect(reloaded.agentCLIDefaultAgent == " reviewer ")
+        #expect(reloaded.claudeDefaultAgent == "")
+    }
+
+    @Test func onlyToolsWithNamedAgentsHaveALaunchProfile() throws {
+        let preferences = AppPreferences(database: try makeDatabase())
+        preferences.claudeDefaultAgent = "architect"
+        preferences.agentCLIDefaultAgent = "reviewer"
+
+        for kind in [AgentKind.pi, .opencode, .custom] {
+            #expect(preferences.launchAgentProfile(for: kind) == nil)
+        }
     }
 
     @Test func disablingPiMovesTheCommitMessageAgentToTheFirstEnabled() throws {

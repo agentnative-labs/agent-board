@@ -67,8 +67,8 @@ enum AgentKind: String, CaseIterable, Codable, Sendable {
     /// False when no headless commit message generator exists for the agent.
     var generatesCommitMessages: Bool {
         switch self {
-        case .pi, .opencode, .claudeCode: true
-        case .agentCLI, .custom: false
+        case .pi, .opencode, .claudeCode, .agentCLI: true
+        case .custom: false
         }
     }
 }

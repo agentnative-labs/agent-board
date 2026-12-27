@@ -27,8 +27,8 @@ struct SessionMigrationView: View {
     @State private var includeAssistantReplies = SessionHandoffOptions().includeAssistantReplies
     @State private var includeChangedFiles = SessionHandoffOptions().includeChangedFiles
     @State private var planFirst = false
-    @State private var usesClaudeAgent = true
-    @State private var claudeAgentFound: Bool?
+    @State private var usesAgentProfile = true
+    @State private var agentProfileFound: Bool?
     @State private var sharesCurrentTree = false
     @State private var isBusy = false
     @State private var busyMessage = migratingMessage
@@ -65,8 +65,8 @@ struct SessionMigrationView: View {
         task.map(SessionMigration.startsSession) ?? true
     }
 
-    private var claudeAgentName: String? {
-        startsSession && target == .claudeCode ? environment.preferences.claudeLaunchAgent : nil
+    private var agentProfileName: String? {
+        startsSession ? environment.preferences.launchAgentProfile(for: target) : nil
     }
 
     private var sourceIsActive: Bool {
@@ -189,12 +189,13 @@ struct SessionMigrationView: View {
                 }
                 .disabled(isBusy)
             }
-            if let claudeAgentName, let project {
-                ClaudeAgentToggle(
-                    agentName: claudeAgentName,
+            if let agentProfileName, let project {
+                AgentProfileToggle(
+                    kind: target,
+                    agentName: agentProfileName,
                     projectPath: project.path,
-                    isOn: $usesClaudeAgent,
-                    isFound: $claudeAgentFound,
+                    isOn: $usesAgentProfile,
+                    isFound: $agentProfileFound,
                     isDisabled: isBusy
                 )
             }
@@ -394,7 +395,7 @@ struct SessionMigrationView: View {
         let adapter = environment.agents.adapter(for: target)
         let sessionID = adapter.makeSessionID()
         let target = target
-        let agentProfile = usesClaudeAgent ? claudeAgentName : nil
+        let agentProfile = usesAgentProfile ? agentProfileName : nil
         let originalRunContext = task.runContext
         Task {
             defer { isBusy = false }

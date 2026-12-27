@@ -16,7 +16,7 @@ struct AgentKindTests {
         #expect(AgentKind.toggleable == [.pi, .opencode, .claudeCode, .agentCLI])
         #expect(AgentKind.enabledByDefault == [.pi, .opencode, .claudeCode])
         #expect(!AgentKind.agentCLI.staysListedWhileDisabled)
-        #expect(!AgentKind.agentCLI.generatesCommitMessages)
+        #expect(AgentKind.agentCLI.generatesCommitMessages)
     }
 
     @Test func customAgentHasNoToggleAndNoCommitMessages() {

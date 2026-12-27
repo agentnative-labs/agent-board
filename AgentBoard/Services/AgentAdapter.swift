@@ -23,7 +23,7 @@ struct AgentLaunchCommand: Equatable, Sendable {
 }
 
 enum AgentLaunchMode: Equatable, Sendable {
-    /// `agentProfile` names an agent definition inside the tool (Claude Code `--agent`); adapters without one ignore it.
+    /// `agentProfile` names an agent definition inside the tool (`--agent` in Claude Code and agent-cli); adapters without one ignore it.
     case newSession(sessionID: String, name: String?, initialPrompt: String?, agentProfile: String? = nil)
     case resume(sessionID: String, agentProfile: String? = nil)
 

@@ -23,6 +23,7 @@ final class AppEnvironment {
     let agentCLIRuntime: UserInstalledRuntime
     let customRuntime: CustomCLIRuntime
     let claudeCodeLogin: ClaudeCodeLoginProbe
+    let agentCLIReadiness: AgentCLIReadinessProbe
     let runtimeSetup: RuntimeSetupRunner
     let openCodeService: OpenCodeService
     let board: BoardModel
@@ -78,6 +79,7 @@ final class AppEnvironment {
         // Tests must never read the user's own agent config.
         customRuntime = CustomCLIRuntime(config: testing.isRunningTests ? nil : Self.loadCustomAgentConfig())
         claudeCodeLogin = ClaudeCodeLoginProbe()
+        agentCLIReadiness = AgentCLIReadinessProbe()
         updates = Self.makeUpdateService(database: database, testing: testing)
         let board = Self.makeBoard(database: database, testing: testing)
         self.board = board
@@ -133,7 +135,7 @@ final class AppEnvironment {
         interfaceSwitcher = SessionInterfaceSwitcher(board: board, processes: processes, resumer: sessionResumer)
         worktreeActions = WorktreeActions(board: board, processes: processes, git: git, worktrees: worktrees)
         deletions = DeletionActions(board: board, processes: processes, worktrees: worktrees, attention: attention, shells: shells, summaries: sessionSummaries, agents: agents)
-        commits = Self.makeCommitActions(git: git, gitWriter: gitWriter, makeSession: makeSession, piRuntime: piRuntime, openCodeService: openCodeService, claudeCodeRuntime: claudeCodeRuntime, preferences: preferences)
+        commits = Self.makeCommitActions(git: git, gitWriter: gitWriter, makeSession: makeSession, piRuntime: piRuntime, openCodeService: openCodeService, claudeCodeRuntime: claudeCodeRuntime, agentCLIRuntime: agentCLIRuntime, preferences: preferences)
         wireServices(testing: testing)
     }
 
@@ -387,6 +389,7 @@ final class AppEnvironment {
         piRuntime: PiRuntimeManager,
         openCodeService: OpenCodeService,
         claudeCodeRuntime: UserInstalledRuntime,
+        agentCLIRuntime: UserInstalledRuntime,
         preferences: AppPreferences
     ) -> CommitActions {
         CommitActions(
@@ -402,6 +405,10 @@ final class AppEnvironment {
                     .claudeCode: ClaudeCodeCommitMessageGenerator(
                         executable: { try claudeCodeRuntime.activeEntry().entry },
                         model: { preferences.claudeHeadlessModel }
+                    ),
+                    .agentCLI: AgentCLICommitMessageGenerator(
+                        executable: { try agentCLIRuntime.activeEntry().entry },
+                        model: { preferences.agentCLIHeadlessModel }
                     ),
                 ],
                 selection: { preferences.commitMessageAgent }

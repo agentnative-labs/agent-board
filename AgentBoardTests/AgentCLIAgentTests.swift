@@ -13,7 +13,7 @@ struct AgentCLIAgentTests {
 
     @Test func newSessionPassesOnlyTheID() throws {
         let launch = try makeAgent().launchCommand(
-            mode: .newSession(sessionID: sessionID, name: "Task", initialPrompt: nil, agentProfile: "architect"),
+            mode: .newSession(sessionID: sessionID, name: "Task", initialPrompt: nil),
             cwd: cwd
         )
 
@@ -33,6 +33,27 @@ struct AgentCLIAgentTests {
         ).command
 
         #expect(command.arguments == [AgentCLIAgent.sessionIDFlag, sessionID, AgentCLIAgent.endOfOptions, prompt])
+    }
+
+    @Test func agentProfileIsOneElementAfterTheID() throws {
+        let command = try makeAgent().launchCommand(
+            mode: .newSession(sessionID: sessionID, name: "Task", initialPrompt: nil, agentProfile: "architect"),
+            cwd: cwd
+        ).command
+
+        #expect(command.arguments == [AgentCLIAgent.sessionIDFlag, sessionID, AgentCLIAgent.agentFlagPrefix + "architect"])
+        #expect(command.environment.isEmpty)
+    }
+
+    @Test func agentProfileComesBeforeThePrompt() throws {
+        let command = try makeAgent().launchCommand(
+            mode: .newSession(sessionID: sessionID, name: "Task", initialPrompt: "Fix it", agentProfile: "architect"),
+            cwd: cwd
+        ).command
+
+        #expect(command.arguments == [
+            AgentCLIAgent.sessionIDFlag, sessionID, AgentCLIAgent.agentFlagPrefix + "architect", AgentCLIAgent.endOfOptions, "Fix it"
+        ])
     }
 
     @Test func resumePassesOnlyTheID() throws {
@@ -123,11 +144,33 @@ struct AgentCLIAgentTests {
         #expect(FileManager.default.fileExists(atPath: file.path))
     }
 
-    @Test func summaryAndTranscriptAreNotRead() async throws {
+    @Test func readsSummaryAndTranscriptOfAnExistingFile() async throws {
         let root = makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let agent = makeAgent(sessions: root)
-        try writeFile("\(sessionID).json", in: root)
+        try writeFile("\(sessionID).json", in: root, contents: #"{"version":1,"messages":[{"role":"user","content":"Hi"}]}"#)
+
+        #expect(await agent.readSessionSummary(id: sessionID, cwd: cwd)?.lastUserText == "Hi")
+        #expect(await agent.readSessionTranscript(id: sessionID, cwd: cwd)?.messages.map(\.text) == ["Hi"])
+    }
+
+    @Test func missingFileAndNonUUIDIDReadNothing() async throws {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let agent = makeAgent(sessions: root)
+        try writeFile("notes.json", in: root)
+
+        for id in [sessionID, "notes"] {
+            #expect(await agent.readSessionSummary(id: id, cwd: cwd) == nil)
+            #expect(await agent.readSessionTranscript(id: id, cwd: cwd) == nil)
+        }
+    }
+
+    @Test func unsupportedVersionReadsNothing() async throws {
+        let root = makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let agent = makeAgent(sessions: root)
+        try writeFile("\(sessionID).json", in: root, contents: #"{"version":2,"messages":[]}"#)
 
         #expect(await agent.readSessionSummary(id: sessionID, cwd: cwd) == nil)
         #expect(await agent.readSessionTranscript(id: sessionID, cwd: cwd) == nil)
@@ -155,10 +198,10 @@ struct AgentCLIAgentTests {
     }
 
     @discardableResult
-    private func writeFile(_ name: String, in directory: URL) throws -> URL {
+    private func writeFile(_ name: String, in directory: URL, contents: String = "{}") throws -> URL {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let file = directory.appendingPathComponent(name)
-        try Data("{}".utf8).write(to: file)
+        try Data(contents.utf8).write(to: file)
         return file
     }
 }

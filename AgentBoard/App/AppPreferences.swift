@@ -223,6 +223,21 @@ final class AppPreferences {
         }
     }
 
+    /// Agent name passed as `--agent` to new agent-cli sessions, as typed in Settings.
+    var agentCLIDefaultAgent: String {
+        didSet {
+            guard agentCLIDefaultAgent != oldValue else { return }
+            try? settingsRepository.set(.agentCLIDefaultAgent, value: agentCLIDefaultAgent)
+        }
+    }
+
+    var agentCLICommitMessageModel: String {
+        didSet {
+            guard agentCLICommitMessageModel != oldValue else { return }
+            try? settingsRepository.set(.agentCLICommitMessageModel, value: agentCLICommitMessageModel)
+        }
+    }
+
     /// One path per line, as typed in Settings.
     var headlessExtensionPaths: String {
         didSet {
@@ -305,8 +320,20 @@ final class AppPreferences {
         return model.isEmpty ? nil : model
     }
 
-    var claudeLaunchAgent: String? {
-        let name = claudeDefaultAgent.trimmingCharacters(in: .whitespacesAndNewlines)
+    var agentCLIHeadlessModel: String? {
+        let model = agentCLICommitMessageModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        return model.isEmpty ? nil : model
+    }
+
+    /// The agent a new session of `kind` offers to start with; nil when none is set or the tool has no named agents.
+    func launchAgentProfile(for kind: AgentKind) -> String? {
+        let configured: String
+        switch kind {
+        case .claudeCode: configured = claudeDefaultAgent
+        case .agentCLI: configured = agentCLIDefaultAgent
+        case .pi, .opencode, .custom: return nil
+        }
+        let name = configured.trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty ? nil : name
     }
 
@@ -374,6 +401,8 @@ final class AppPreferences {
         commitMessageAgent = settingsRepository.get(.commitMessageAgent).flatMap(AgentKind.init(rawValue:)) ?? AgentKind.default
         claudeCommitMessageModel = settingsRepository.get(.claudeCommitMessageModel) ?? ""
         claudeDefaultAgent = settingsRepository.get(.claudeDefaultAgent) ?? ""
+        agentCLIDefaultAgent = settingsRepository.get(.agentCLIDefaultAgent) ?? ""
+        agentCLICommitMessageModel = settingsRepository.get(.agentCLICommitMessageModel) ?? ""
         terminalProgressHintDismissed = settingsRepository.getBool(.terminalProgressHintDismissed) ?? false
         enabledAgents = Self.decodeEnabledAgents(settingsRepository.get(.enabledAgents))
         agentExecutablePaths = Self.decodeExecutablePaths(settingsRepository.get(.agentExecutablePaths))

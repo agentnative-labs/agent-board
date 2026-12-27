@@ -8,8 +8,8 @@ private let changedFilesMaxHeight: CGFloat = 140
 // Extra room for the Open in picker and the trust toggle with its caption.
 private let interfacePickerHeight: CGFloat = 34
 private let trustToggleHeight: CGFloat = 40
-private let claudeAgentToggleHeight: CGFloat = 24
-private let claudeAgentWarningHeight: CGFloat = 30
+private let agentProfileToggleHeight: CGFloat = 24
+private let agentProfileWarningHeight: CGFloat = 30
 private let trustCaption = "Pi cannot ask for trust in chat, so AgentBoard asks here. Trusted resources can run code."
 private let preparingSessionMessage = "Preparing session..."
 
@@ -25,9 +25,9 @@ struct TaskPreparationView: View {
     @State private var errorMessage: String?
     @State private var showsStartFreshConfirmation = false
     @State private var planFirst: Bool = false
-    @State private var usesClaudeAgent = true
+    @State private var usesAgentProfile = true
     // nil until the agent folders have been read.
-    @State private var claudeAgentFound: Bool?
+    @State private var agentProfileFound: Bool?
     @State private var preflight: PreflightState = .checking
     @State private var repositoryInfo: RepositoryInfo?
     // Non-nil while an async worktree step runs; disables every action.
@@ -98,23 +98,23 @@ struct TaskPreparationView: View {
         effectiveInterface == .chat && task?.agent == .pi
     }
 
-    // Only a new session (Start or Start Fresh) takes the agent; a resume keeps the one Claude Code recorded.
-    private var claudeAgentName: String? {
-        agent == .claudeCode ? environment.preferences.claudeLaunchAgent : nil
+    // Only a new session (Start or Start Fresh) takes the agent; a resume keeps the one the tool recorded.
+    private var agentProfileName: String? {
+        environment.preferences.launchAgentProfile(for: agent)
     }
 
     private var launchAgentProfile: String? {
-        usesClaudeAgent ? claudeAgentName : nil
+        usesAgentProfile ? agentProfileName : nil
     }
 
     private var sheetContentHeight: CGFloat {
         let base = isDirtyCurrentTree || showsWorktreeInvalid || missingSession != nil ? expandedSheetHeight : sheetHeight
         return base + (supportsChat ? interfacePickerHeight : 0) + (showsTrustToggle ? trustToggleHeight : 0)
-            + (claudeAgentName != nil ? claudeAgentToggleHeight : 0) + (showsClaudeAgentWarning ? claudeAgentWarningHeight : 0)
+            + (agentProfileName != nil ? agentProfileToggleHeight : 0) + (showsAgentProfileWarning ? agentProfileWarningHeight : 0)
     }
 
-    private var showsClaudeAgentWarning: Bool {
-        claudeAgentName != nil && ClaudeAgentToggle.showsWarning(isOn: usesClaudeAgent, isFound: claudeAgentFound)
+    private var showsAgentProfileWarning: Bool {
+        agentProfileName != nil && AgentProfileToggle.showsWarning(isOn: usesAgentProfile, isFound: agentProfileFound)
     }
 
     private var isDirtyCurrentTree: Bool {
@@ -226,12 +226,13 @@ struct TaskPreparationView: View {
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
-            if let claudeAgentName {
-                ClaudeAgentToggle(
-                    agentName: claudeAgentName,
+            if let agentProfileName {
+                AgentProfileToggle(
+                    kind: agent,
+                    agentName: agentProfileName,
                     projectPath: project.path,
-                    isOn: $usesClaudeAgent,
-                    isFound: $claudeAgentFound,
+                    isOn: $usesAgentProfile,
+                    isFound: $agentProfileFound,
                     isDisabled: isBusy
                 )
             }

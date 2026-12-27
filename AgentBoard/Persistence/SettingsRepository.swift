@@ -31,6 +31,8 @@ enum SettingKey: String {
     case commitMessageAgent = "commit_message_agent"
     case claudeCommitMessageModel = "claude_commit_message_model"
     case claudeDefaultAgent = "claude_default_agent"
+    case agentCLIDefaultAgent = "agent_cli_default_agent"
+    case agentCLICommitMessageModel = "agent_cli_commit_message_model"
     case terminalProgressHintDismissed = "terminal_progress_hint_dismissed"
     case enabledAgents = "enabled_agents"
     case agentExecutablePaths = "agent_executable_paths"
