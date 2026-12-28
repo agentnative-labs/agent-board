@@ -24,6 +24,14 @@ on:
         description: "Release notes (Markdown)"
         required: false
         type: string
+      runner:
+        description: "Where the release job runs. self-hosted is temporary, for when no xcode-27 runner is free"
+        required: true
+        default: github-hosted
+        type: choice
+        options:
+          - github-hosted
+          - self-hosted
 
 permissions:
   contents: write
@@ -41,7 +49,8 @@ env:
 
 jobs:
   release:
-    runs-on: xcode-27
+    # Temporary: the maintainer's Mac can stand in while the xcode-27 pool has no free machines. See docs/RELEASING.md.
+    runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted","macOS","ARM64"]') || 'xcode-27' }}
     timeout-minutes: 90
     env:
       HAS_DEVELOPER_ID_CERT: ${{ secrets.DEVELOPER_ID_CERT_P12_BASE64 != '' }}
@@ -74,9 +83,23 @@ jobs:
           ref: ${{ inputs.ref }}
 
       - name: Select Xcode
+        if: runner.environment == 'github-hosted'
         run: |
           sudo xcode-select -s "$XCODE_APP"
           xcodebuild -version
+
+      # No sudo on the maintainer's Mac, and its system-wide Xcode selection must not change.
+      - name: Select Xcode (self-hosted)
+        if: runner.environment == 'self-hosted'
+        run: |
+          SELF_HOSTED_XCODE=/Applications/Xcode.app/Contents/Developer
+          echo "DEVELOPER_DIR=$SELF_HOSTED_XCODE" >> "$GITHUB_ENV"
+          XCODE_VERSION="$(DEVELOPER_DIR="$SELF_HOSTED_XCODE" xcodebuild -version)"
+          echo "$XCODE_VERSION"
+          if [[ "$XCODE_VERSION" != "Xcode 27."* ]]; then
+            echo "::error::The self-hosted runner needs Xcode 27 at /Applications/Xcode.app"
+            exit 1
+          fi
 
       # SwiftTerm ships a .metal shader; the runner image lacks the Metal Toolchain component.
       - name: Install Metal Toolchain
@@ -89,7 +112,7 @@ jobs:
           fi
 
       - name: Install xcodegen
-        run: brew install xcodegen
+        run: command -v xcodegen >/dev/null || brew install xcodegen
 
       - name: Cache Node runtime
         uses: actions/cache@v6
@@ -136,9 +159,15 @@ jobs:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          # The launch smoke test would open the maintainer's real database and pass the secrets above to their login shell.
+          SKIP_LAUNCH_CHECK: ${{ runner.environment == 'self-hosted' && '1' || '0' }}
         run: |
           BUILD_NUMBER=$((BUILD_NUMBER_BASE + GITHUB_RUN_NUMBER)) scripts/release.sh
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Remove signing keychain
+        if: always() && env.HAS_DEVELOPER_ID_CERT == 'true'
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
@@ -151,6 +180,15 @@ jobs:
           files: ${{ steps.build.outputs.release_assets }}
           fail_on_unmatched_files: true
 
+      # peaceiris/actions-gh-pages works in $HOME and commits with the global git config; keep both away from the maintainer's own.
+      # The system gitconfig is skipped too: its osxkeychain helper would try to store the push token and prompt for a keychain.
+      - name: Isolate HOME and git config for publishing (self-hosted)
+        if: runner.environment == 'self-hosted'
+        run: |
+          mkdir -p "$RUNNER_TEMP/home"
+          echo "HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
+          echo "GIT_CONFIG_NOSYSTEM=1" >> "$GITHUB_ENV"
+
       - name: Publish appcast to gh-pages
         uses: peaceiris/actions-gh-pages@v4
         with:
@@ -159,10 +197,6 @@ jobs:
           publish_dir: ${{ steps.build.outputs.pages_dir }}
           keep_files: true
           commit_message: "Publish appcast for v${{ inputs.version }}"
-
-      - name: Remove signing keychain
-        if: always() && env.HAS_DEVELOPER_ID_CERT == 'true'
-        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
 
   cask:
     needs: release

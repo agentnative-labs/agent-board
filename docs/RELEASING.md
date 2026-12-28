@@ -6,7 +6,7 @@ Once GitHub Pages is enabled for `gh-pages` (see One-time setup), the feed is se
 
 Releases are arm64 only (`ARCHS: arm64` in `project.yml`) to match the bundled Node runtime; `scripts/fetch-node.sh` already detects x86_64, but supporting Intel would need a separate universal packaging step.
 
-Runner requirements: Xcode 27 plus the Metal Toolchain component, because SwiftTerm ships a Metal shader. The workflow installs it with `xcodebuild -downloadComponent MetalToolchain` (about 840 MB) and skips the download when `xcrun -f metal` already resolves.
+Runner requirements: Xcode 27 plus the Metal Toolchain component, because SwiftTerm ships a Metal shader (see [Temporary: self-hosted runner](#temporary-self-hosted-runner) for running on the maintainer's Mac). The workflow installs it with `xcodebuild -downloadComponent MetalToolchain` (about 840 MB) and skips the download when `xcrun -f metal` already resolves.
 
 ## Runbook: beta release
 
@@ -156,6 +156,34 @@ Without Developer ID the app is ad-hoc signed and not notarized:
 `release.sh` turns off the hardened runtime (`ENABLE_HARDENED_RUNTIME=NO`) for ad-hoc builds. The hardened runtime enables library validation, which only loads libraries signed with the app's Team ID or by Apple. An ad-hoc signature has no Team ID, so dyld refuses to load `Sparkle.framework` and the app aborts at launch. Debug builds hide this because the `get-task-allow` entitlement relaxes the check. The hardened runtime is only required for notarization, which ad-hoc builds cannot get anyway. Developer ID builds keep it on: there the app and the embedded frameworks share the Developer ID Team ID.
 
 As a guard, the script fails an ad-hoc build whose signature still carries the `runtime` flag, and launches the built app for 3 seconds before packaging; if it dies, the release fails and the latest crash report's termination reason is printed. Set `SKIP_LAUNCH_CHECK=1` to skip the launch test in an emergency.
+
+## Temporary: self-hosted runner
+
+The `xcode-27` pool sometimes has no free machine. The `runner` input of the Release workflow can send the `release` job to the maintainer's Mac instead; the default is `github-hosted`. Remove the input and its steps once the hosted pool is reliable again.
+
+To use it:
+
+1. Start the runner on the Mac and keep the Mac awake until the run finishes. A run that stops between creating the GitHub Release and publishing the appcast leaves that version without a feed entry.
+2. Start the workflow as in the runbook, with `runner=self-hosted` added.
+
+   ```sh
+   gh workflow run release.yml -R agentnative-labs/agent-board \
+     -f version=<version> -f channel=beta -f ref=main \
+     -f runner=self-hosted \
+     -f notes="$(cat "$TMPDIR/agentboard-notes.md")"
+   ```
+
+Differences from the hosted run:
+
+- It builds with the Xcode installed at `/Applications/Xcode.app`, which must be 27.x. The hosted image is pinned to 27.0, so the two can differ in minor version.
+- It sets `SKIP_LAUNCH_CHECK=1`, so the launch smoke test does not run.
+- The `cask` job still runs on `macos-latest`.
+
+Caveats:
+
+- There is no automatic fallback. A run started with `runner=self-hosted` waits until that runner picks it up; to switch, cancel it and dispatch again.
+- "Re-run failed jobs" keeps the runner chosen at dispatch.
+- The job's secrets are present on the Mac while it runs, and the same runner also executes CI for the organization's public repositories. Keep "Require approval for all external contributors" enabled there.
 
 ## Local dry run
 
