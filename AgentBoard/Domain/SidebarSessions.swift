@@ -26,8 +26,16 @@ enum SidebarOutline {
         case more(projectID: UUID, count: Int)
     }
 
-    static func rows(projectIDs: [UUID], listings: [UUID: SidebarSessions.Listing], collapsed: Set<UUID>) -> [Row] {
+    /// `projectIDs` is in display order. `parents` maps a child to its parent; a folded parent hides
+    /// its children, a folded child only its own sessions.
+    static func rows(
+        projectIDs: [UUID],
+        listings: [UUID: SidebarSessions.Listing],
+        collapsed: Set<UUID>,
+        parents: [UUID: UUID] = [:]
+    ) -> [Row] {
         projectIDs.flatMap { projectID -> [Row] in
+            if let parentID = parents[projectID], collapsed.contains(parentID) { return [] }
             var rows: [Row] = [.project(projectID)]
             guard !collapsed.contains(projectID), let listing = listings[projectID] else { return rows }
             rows += listing.visible.map { .session($0.id) }
@@ -38,24 +46,36 @@ enum SidebarOutline {
 
     /// The project order after a List move of one project row; the dropped project lands before the
     /// first other project at or below the drop point, so a drop among session rows ends their group.
-    static func projectOrder(movingRowAt source: Int, to destination: Int, in rows: [Row], projectIDs: [UUID]) -> [UUID]? {
+    /// Only projects with the same parent count, so a move never changes a project's parent.
+    /// `projectIDs` is the stored flat order of all projects, not the display order.
+    static func projectOrder(
+        movingRowAt source: Int,
+        to destination: Int,
+        in rows: [Row],
+        projectIDs: [UUID],
+        parents: [UUID: UUID] = [:]
+    ) -> [UUID]? {
         guard rows.indices.contains(source), case .project(let moved) = rows[source] else { return nil }
+        let isSibling = { (id: UUID) in parents[id] == parents[moved] }
         let target = rows[min(destination, rows.count)...].lazy.compactMap { row -> UUID? in
-            if case .project(let id) = row, id != moved { return id }
+            if case .project(let id) = row, id != moved, isSibling(id) { return id }
             return nil
         }.first
         var order = projectIDs.filter { $0 != moved }
-        order.insert(moved, at: target.flatMap(order.firstIndex(of:)) ?? order.endIndex)
-        return order == projectIDs ? nil : order
+        let end = parents[moved] == nil ? order.endIndex : order.lastIndex(where: isSibling).map { $0 + 1 } ?? order.endIndex
+        order.insert(moved, at: target.flatMap(order.firstIndex(of:)) ?? end)
+        // The flat order can change around other groups without moving anything on screen.
+        return order.filter(isSibling) == projectIDs.filter(isSibling) ? nil : order
     }
 
-    /// Move Up and Move Down; nil when the project is already at that end.
-    static func projectOrder(moving projectID: UUID, by offset: Int, in projectIDs: [UUID]) -> [UUID]? {
-        guard let index = projectIDs.firstIndex(of: projectID) else { return nil }
-        let target = index + offset
-        guard projectIDs.indices.contains(target) else { return nil }
+    /// Move Up and Move Down among projects with the same parent; nil when the project is already at that end.
+    static func projectOrder(moving projectID: UUID, by offset: Int, in projectIDs: [UUID], parents: [UUID: UUID] = [:]) -> [UUID]? {
+        let siblingIndices = projectIDs.indices.filter { parents[projectIDs[$0]] == parents[projectID] }
+        guard let position = siblingIndices.firstIndex(where: { projectIDs[$0] == projectID }) else { return nil }
+        let target = position + offset
+        guard siblingIndices.indices.contains(target) else { return nil }
         var order = projectIDs
-        order.swapAt(index, target)
+        order.swapAt(siblingIndices[position], siblingIndices[target])
         return order
     }
 }

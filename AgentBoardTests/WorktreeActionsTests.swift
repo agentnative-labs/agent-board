@@ -12,11 +12,14 @@ final class FakeWorktreeService: WorktreeServicing {
     let validation: WorktreeValidation
     /// Makes `remove` fail, for the callers that have to carry on past a stuck worktree.
     let removeError: (any Error)?
+    /// Runs inside `remove`, to change state while a caller is suspended.
+    let onRemove: (@MainActor @Sendable () -> Void)?
     private let calls = Mutex(Calls())
 
-    init(validation: WorktreeValidation = .valid, removeError: (any Error)? = nil) {
+    init(validation: WorktreeValidation = .valid, removeError: (any Error)? = nil, onRemove: (@MainActor @Sendable () -> Void)? = nil) {
         self.validation = validation
         self.removeError = removeError
+        self.onRemove = onRemove
     }
 
     var recorded: Calls { calls.withLock { $0 } }
@@ -31,6 +34,7 @@ final class FakeWorktreeService: WorktreeServicing {
 
     func remove(_ info: WorktreeInfo, force: Bool) async throws {
         calls.withLock { $0.removed.append((info, force)) }
+        await onRemove?()
         if let removeError {
             throw removeError
         }

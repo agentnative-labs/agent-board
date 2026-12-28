@@ -6,6 +6,8 @@ struct Project: Identifiable, Equatable, Sendable {
     var path: URL
     var defaultAgent: AgentKind
     var trustsPiResources = false
+    // One level only: a project with a parent never has children.
+    var parentID: UUID? = nil
     var createdAt: Date
     var updatedAt: Date
 }

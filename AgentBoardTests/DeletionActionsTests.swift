@@ -72,10 +72,10 @@ struct DeletionActionsTests {
 
     /// Gives the task a session id and writes the empty file Pi would have left for it.
     @discardableResult
-    private func attachSession(to taskID: UUID, in fixture: Fixture) throws -> URL {
+    private func attachSession(to taskID: UUID, in fixture: Fixture, cwd: URL? = nil) throws -> URL {
         let sessionID = UUID()
         fixture.board.setSessionID(sessionID.uuidString, for: taskID)
-        let directory = PiSessionLocator.sessionsDirectory(agentDir: fixture.agentDir, cwd: fixture.projectPath)
+        let directory = PiSessionLocator.sessionsDirectory(agentDir: fixture.agentDir, cwd: cwd ?? fixture.projectPath)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let file = directory.appendingPathComponent("2026-10-06T13-02-02-447Z_\(sessionID.uuidString.lowercased()).jsonl")
         try Data().write(to: file)
@@ -153,6 +153,107 @@ struct DeletionActionsTests {
         #expect(removal.kind == .pi)
         #expect(!removal.description.isEmpty)
         #expect(fixture.actions.plan(forTask: without).sessions.isEmpty)
+    }
+
+    // MARK: Subprojects
+
+    /// Adopts one subfolder under the fixture's project and gives it a task with a worktree and a session.
+    private func addChild(to fixture: Fixture) throws -> (project: Project, taskID: UUID) {
+        let childPath = fixture.projectPath.appendingPathComponent("child")
+        try FileManager.default.createDirectory(at: childPath, withIntermediateDirectories: true)
+        fixture.board.addSubfolderProjects(to: fixture.projectID)
+        let child = try #require(fixture.board.projects.first { $0.parentID == fixture.projectID })
+
+        fixture.board.addTask(title: "Child task", prompt: "", to: child.id)
+        let taskID = try #require(fixture.board.tasks.last?.id)
+        let worktreePath = fixture.projectPath.deletingLastPathComponent().appendingPathComponent("child-worktree")
+        try FileManager.default.createDirectory(at: worktreePath, withIntermediateDirectories: true)
+        fixture.board.setRunContext(.worktree, for: taskID)
+        fixture.board.setWorktree(path: worktreePath, branch: "agentboard/child", for: taskID)
+        fixture.board.setSessionID(UUID().uuidString, for: taskID)
+        return (child, taskID)
+    }
+
+    private func hideTask(_ taskID: UUID, in fixture: Fixture) throws {
+        try fixture.database.perform { connection in
+            let statement = try connection.prepare("UPDATE tasks SET agent = ? WHERE id = ?;")
+            statement.bind(Self.futureAgent, at: 1)
+            statement.bind(taskID.uuidString.uppercased(), at: 2)
+            try statement.step()
+        }
+        // Mirror a launch of an older build, which never loads the row.
+        fixture.board.tasks.removeAll { $0.id == taskID }
+    }
+
+    @Test func theParentPlanCoversItsSubprojects() throws {
+        let fixture = try makeFixture(taskCount: 1, worktreeCount: 1)
+        let child = try addChild(to: fixture)
+        fixture.processes.runtimeStates[child.taskID] = .running
+        fixture.board.addTask(title: "Child current tree task", prompt: "", to: child.project.id)
+        let currentTreeID = try #require(fixture.board.tasks.last?.id)
+        try attachSession(to: currentTreeID, in: fixture, cwd: child.project.path)
+
+        let plan = fixture.actions.plan(forProject: try project(fixture))
+
+        #expect(plan.subprojectCount == 1)
+        #expect(Set(plan.taskIDs) == Set(fixture.taskIDs + [child.taskID, currentTreeID]))
+        let session = try #require(plan.sessions.first { $0.taskID == currentTreeID })
+        #expect(session.cwd == child.project.path)
+        #expect(plan.runningTaskIDs == [child.taskID])
+        let removal = try #require(plan.worktrees.first { $0.taskID == child.taskID })
+        #expect(removal.repository == child.project.path)
+        #expect(plan.worktrees.count == 2)
+    }
+
+    @Test func aSubprojectPlanCoversOnlyItself() throws {
+        let fixture = try makeFixture(taskCount: 1)
+        let child = try addChild(to: fixture)
+
+        let plan = fixture.actions.plan(forProject: child.project)
+
+        #expect(plan.subprojectCount == 0)
+        #expect(plan.taskIDs == [child.taskID])
+    }
+
+    @Test func aHiddenTaskInASubprojectBlocksDeletingTheParent() async throws {
+        let fixture = try makeFixture(taskCount: 1)
+        let child = try addChild(to: fixture)
+        try hideTask(child.taskID, in: fixture)
+
+        await fixture.actions.perform(fixture.actions.plan(forProject: try project(fixture)))
+
+        #expect(fixture.board.projects.count == 2)
+        #expect(fixture.board.lastError == BoardModel.projectHasHiddenTasksMessage(count: 1))
+    }
+
+    @Test func deletingAParentClosesSubprojectShells() async throws {
+        let fixture = try makeFixture(taskCount: 0)
+        let child = try addChild(to: fixture)
+        fixture.shells.open(projectID: child.project.id, directory: child.project.path)
+
+        await fixture.actions.perform(fixture.actions.plan(forProject: try project(fixture)))
+
+        #expect(fixture.shells.session(for: child.project.id) == nil)
+        #expect(fixture.board.projects.isEmpty)
+    }
+
+    @Test func aSubprojectAddedDuringTheDeleteKeepsTheParent() async throws {
+        let fixture = try makeFixture(taskCount: 1, worktreeCount: 1)
+        let childPath = fixture.projectPath.appendingPathComponent("late-child")
+        let board = fixture.board
+        let projectID = fixture.projectID
+        let worktrees = FakeWorktreeService(onRemove: {
+            try? FileManager.default.createDirectory(at: childPath, withIntermediateDirectories: true)
+            board.addSubfolderProjects(to: projectID)
+        })
+        let agents = AgentRegistry.pi(agentDirectory: fixture.agentDir)
+        let actions = DeletionActions(board: board, processes: fixture.processes, worktrees: worktrees, attention: fixture.attention, shells: fixture.shells, summaries: SessionSummaryStore(agents: agents), agents: agents)
+
+        await actions.perform(actions.plan(forProject: try project(fixture)))
+
+        #expect(board.projects.count == 2)
+        #expect(board.tasks.map(\.id) == fixture.taskIDs)
+        #expect(board.lastError == DeletionActions.projectChangedMessage)
     }
 
     // MARK: Previous sessions
@@ -262,14 +363,7 @@ struct DeletionActionsTests {
         let fixture = try makeFixture(taskCount: 2, worktreeCount: 1)
         fixture.board.addTask(title: "Hidden", prompt: "", to: fixture.projectID)
         let hiddenID = try #require(fixture.board.tasks.last?.id)
-        try fixture.database.perform { connection in
-            let statement = try connection.prepare("UPDATE tasks SET agent = ? WHERE id = ?;")
-            statement.bind(Self.futureAgent, at: 1)
-            statement.bind(hiddenID.uuidString.uppercased(), at: 2)
-            try statement.step()
-        }
-        // Mirror a launch of an older build, which never loads the row.
-        fixture.board.tasks.removeAll { $0.id == hiddenID }
+        try hideTask(hiddenID, in: fixture)
         let plan = fixture.actions.plan(forProject: try project(fixture))
         #expect(plan.worktrees.count == 1)
 

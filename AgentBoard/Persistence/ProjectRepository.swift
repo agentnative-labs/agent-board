@@ -10,7 +10,7 @@ final class ProjectRepository {
     func fetchAll() throws -> [Project] {
         try database.perform { connection in
             let statement = try connection.prepare(
-                "SELECT id, name, path, created_at, updated_at, default_agent, trusts_pi_resources FROM projects ORDER BY position, created_at;"
+                "SELECT id, name, path, created_at, updated_at, default_agent, trusts_pi_resources, parent_id FROM projects ORDER BY position, created_at;"
             )
             var rows: [Project] = []
             while try statement.step() {
@@ -38,10 +38,27 @@ final class ProjectRepository {
         }
     }
 
+    /// Inserts new projects and moves existing ones under `parentID` atomically; nil moves them to the top level.
+    func insert(_ projects: [Project], reparenting existingIDs: [UUID], to parentID: UUID?) throws {
+        try database.perform { connection in
+            try connection.transaction {
+                for project in projects {
+                    try Self.insert(project, on: connection)
+                }
+                for id in existingIDs {
+                    let statement = try connection.prepare("UPDATE projects SET parent_id = ? WHERE id = ?;")
+                    statement.bind(parentID?.uuidString.uppercased(), at: 1)
+                    statement.bind(id.uuidString.uppercased(), at: 2)
+                    try statement.step()
+                }
+            }
+        }
+    }
+
     private static func insert(_ project: Project, on connection: Connection) throws {
         let statement = try connection.prepare(
             // A new project goes to the bottom of the sidebar.
-            "INSERT INTO projects (id, name, path, created_at, updated_at, default_agent, trusts_pi_resources, position) VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM projects));"
+            "INSERT INTO projects (id, name, path, created_at, updated_at, default_agent, trusts_pi_resources, parent_id, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM projects));"
         )
         ProjectRow.bind(project, to: statement)
         try statement.step()
@@ -49,28 +66,44 @@ final class ProjectRepository {
 
     func update(_ project: Project) throws {
         try database.perform { connection in
-            let lookup = try connection.prepare("SELECT default_agent FROM projects WHERE id = ?;")
-            lookup.bind(project.id.uuidString.uppercased(), at: 1)
-            var storedAgent: String?
-            if try lookup.step() {
-                storedAgent = try lookup.column("default_agent", at: 0)
-            }
-            // The in-memory .default is only the read fallback for an unknown stored value, so a rename must not overwrite it.
-            var agentToStore = project.defaultAgent.rawValue
-            if let storedAgent, AgentKind(rawValue: storedAgent) == nil, project.defaultAgent == .default {
-                agentToStore = storedAgent
-            }
-            let statement = try connection.prepare(
-                "UPDATE projects SET name = ?, path = ?, updated_at = ?, default_agent = ?, trusts_pi_resources = ? WHERE id = ?;"
-            )
-            statement.bind(project.name, at: 1)
-            statement.bind(project.path.path, at: 2)
-            statement.bind(ISO8601Format.string(from: project.updatedAt), at: 3)
-            statement.bind(agentToStore, at: 4)
-            statement.bind(project.trustsPiResources ? 1 : 0, at: 5)
-            statement.bind(project.id.uuidString.uppercased(), at: 6)
-            try statement.step()
+            try Self.update(project, on: connection)
         }
+    }
+
+    /// Updates several projects atomically, so a moved parent and its children never disagree on paths.
+    func update(_ projects: [Project]) throws {
+        try database.perform { connection in
+            try connection.transaction {
+                for project in projects {
+                    try Self.update(project, on: connection)
+                }
+            }
+        }
+    }
+
+    private static func update(_ project: Project, on connection: Connection) throws {
+        let lookup = try connection.prepare("SELECT default_agent FROM projects WHERE id = ?;")
+        lookup.bind(project.id.uuidString.uppercased(), at: 1)
+        var storedAgent: String?
+        if try lookup.step() {
+            storedAgent = try lookup.column("default_agent", at: 0)
+        }
+        // The in-memory .default is only the read fallback for an unknown stored value, so a rename must not overwrite it.
+        var agentToStore = project.defaultAgent.rawValue
+        if let storedAgent, AgentKind(rawValue: storedAgent) == nil, project.defaultAgent == .default {
+            agentToStore = storedAgent
+        }
+        let statement = try connection.prepare(
+            "UPDATE projects SET name = ?, path = ?, updated_at = ?, default_agent = ?, trusts_pi_resources = ?, parent_id = ? WHERE id = ?;"
+        )
+        statement.bind(project.name, at: 1)
+        statement.bind(project.path.path, at: 2)
+        statement.bind(ISO8601Format.string(from: project.updatedAt), at: 3)
+        statement.bind(agentToStore, at: 4)
+        statement.bind(project.trustsPiResources ? 1 : 0, at: 5)
+        statement.bind(project.parentID?.uuidString.uppercased(), at: 6)
+        statement.bind(project.id.uuidString.uppercased(), at: 7)
+        try statement.step()
     }
 
     /// Rewrites every position from the given order in one transaction.
@@ -109,6 +142,7 @@ private enum ProjectRow {
             path: URL(fileURLWithPath: try statement.column("path", at: 2)),
             defaultAgent: AgentKind(rawValue: try statement.column("default_agent", at: 5)) ?? .default,
             trustsPiResources: statement.columnInt(at: 6) != 0,
+            parentID: statement.columnOptionalString(at: 7).flatMap(UUID.init(uuidString:)),
             createdAt: createdAt,
             updatedAt: updatedAt
         )
@@ -122,5 +156,6 @@ private enum ProjectRow {
         statement.bind(ISO8601Format.string(from: project.updatedAt), at: 5)
         statement.bind(project.defaultAgent.rawValue, at: 6)
         statement.bind(project.trustsPiResources ? 1 : 0, at: 7)
+        statement.bind(project.parentID?.uuidString.uppercased(), at: 8)
     }
 }

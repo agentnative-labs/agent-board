@@ -10,6 +10,7 @@ import Observation
 @Observable
 final class DeletionActions {
     private static let fileSessionKinds: Set<AgentKind> = [.pi]
+    static let projectChangedMessage = "The project changed while it was being deleted. Try again."
 
     // Exposed so tests can await completion.
     private(set) var actionTask: Task<Void, Never>?
@@ -46,13 +47,18 @@ final class DeletionActions {
     }
 
     func plan(forProject project: Project) -> DeletionPlan {
-        let tasks = board.tasks(for: project.id)
+        let children = ProjectTree.children(of: project.id, in: board.projects)
+        let tree = Dictionary(uniqueKeysWithValues: ([project] + children).map { ($0.id, $0) })
+        // Each task is paired with its own project: a subproject has its own folder and repository.
+        let owned = board.tasks.compactMap { task in tree[task.projectId].map { (task: task, project: $0) } }
         return DeletionPlan(
             subject: .project(id: project.id, name: project.name),
-            taskIDs: tasks.map(\.id),
-            runningTaskIDs: tasks.lazy.filter { self.processes.runtimeState(for: $0.id).isActive }.map(\.id),
-            worktrees: tasks.compactMap { worktree(for: $0, project: project) },
-            sessions: tasks.flatMap { sessions(for: $0, project: project) }
+            taskIDs: owned.map(\.task.id),
+            runningTaskIDs: owned.lazy.filter { self.processes.runtimeState(for: $0.task.id).isActive }.map(\.task.id),
+            worktrees: owned.compactMap { worktree(for: $0.task, project: $0.project) },
+            sessions: owned.flatMap { sessions(for: $0.task, project: $0.project) },
+            subprojectCount: children.count,
+            projectIDs: board.projectTreeIDs(project.id)
         )
     }
 
@@ -107,7 +113,7 @@ final class DeletionActions {
     func perform(_ plan: DeletionPlan) async {
         // The FK cascade would delete rows this build cannot show or clean up.
         if case .project(let id, _) = plan.subject {
-            let hiddenCount = board.hiddenTaskCount(projectID: id)
+            let hiddenCount = board.projectTreeIDs(id).reduce(0) { $0 + board.hiddenTaskCount(projectID: $1) }
             if hiddenCount > 0 {
                 board.lastError = BoardModel.projectHasHiddenTasksMessage(count: hiddenCount)
                 return
@@ -154,7 +160,14 @@ final class DeletionActions {
 
         switch plan.subject {
         case .project(let id, _):
-            shells.close(projectID: id)
+            // A subproject added during the awaits was neither confirmed nor cleaned up.
+            guard Set(board.projectTreeIDs(id)).isSubset(of: plan.projectIDs) else {
+                board.lastError = Self.projectChangedMessage
+                return
+            }
+            for projectID in plan.projectIDs {
+                shells.close(projectID: projectID)
+            }
             board.deleteProject(id: id)
         case .task(let id, _):
             board.deleteTask(id)

@@ -39,12 +39,16 @@ struct DeletionPlan: Equatable, Sendable {
     }
 
     let subject: Subject
-    /// Every task the delete removes: the one task, or all tasks of the project.
+    /// Every task the delete removes: the one task, or all tasks of the project and its subprojects.
     let taskIDs: [UUID]
     /// Tasks whose agent is starting, running or stopping; these get stopped first.
     let runningTaskIDs: [UUID]
     let worktrees: [PlannedWorktreeRemoval]
     var sessions: [PlannedSessionRemoval] = []
+    /// Projects deleted along with a parent; zero for every other delete.
+    var subprojectCount = 0
+    /// The confirmed projects, parent first; empty unless the subject is a project.
+    var projectIDs: [UUID] = []
 
     var title: String {
         switch subject {
@@ -74,6 +78,9 @@ struct DeletionPlan: Equatable, Sendable {
             lines.append("\(count(taskIDs.count, "task", "tasks")) will be deleted.")
         case .task:
             break
+        }
+        if subprojectCount > 0 {
+            lines.append("Also deletes \(count(subprojectCount, "subproject", "subprojects")).")
         }
         if hasRunningAgents {
             let verb = runningTaskIDs.count == 1 ? "is running and will be stopped." : "are running and will be stopped."

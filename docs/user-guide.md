@@ -12,17 +12,29 @@ A project is a local folder. Each project has its own board.
 | Add by drop | Drop a folder from Finder onto the sidebar. The New Project sheet opens with that folder filled in. |
 | Edit | Right-click the project > Edit Project..., or Project Options (board header) > Edit Project... Name, folder and default agent can change. |
 | Copy path, Finder | Right-click the project, or the copy and folder icons next to the path in the board header. |
-| Delete | Right-click > Delete Project... Removes the project and its tasks from AgentBoard, stops their agents, removes their managed worktrees and deletes their Pi session files. The confirmation lists all of it. Repository files are never touched. |
+| Delete | Right-click > Delete Project... Removes the project and its tasks from AgentBoard, stops their agents, removes their managed worktrees and deletes their Pi session files. The confirmation lists all of it. Repository files are never touched. Deleting a project also deletes its subprojects. |
 | Export | Right-click > Export Project..., or Project Options > Export Project... Writes `<name>.agentboard.json`. |
 | Import | Sidebar footer: New Project > Import Project..., or drop a `.agentboard.json` file on the sidebar. |
+
+### Subprojects
+
+A project can be a parent folder whose direct subfolders are projects of their own, each with its own board. There is one level: a subproject has no subprojects.
+
+- In the New Project sheet, "Add subfolders as projects" appears when the folder has subfolders. It starts on when the folder is not a Git repository and at least one subfolder is.
+- Later, right-click a top-level project > Add Subfolders as Projects. A subfolder that is already a top-level project moves under it.
+- Subfolders are scanned only then. Run the command again to pick up new folders; a subproject you deleted comes back on the next scan.
+- Hidden folders, symlinks and packages are skipped.
+- Right-click a subproject > Move to Top Level to take it out.
+- Deleting a parent deletes its subprojects. Move a subproject to the top level first to keep it.
+- Exporting a parent exports only its own board.
 
 ### Sessions in the sidebar
 
 Each project takes one line: its name and status dots; hover it to see its folder path. Under each project the sidebar lists its In Progress tasks that have a session, in board order, up to 5; "N more" opens the board. Each row shows one status dot, the title and the time since the agent's last activity. Click a row to open its terminal.
 
-Clicking a project shows its board and opens its sessions if they were folded. Clicking it again while its board is on screen folds or opens them, so a double click from a terminal shows the board with the sessions folded. The arrow before a project does the same. AgentBoard remembers which projects are folded.
+Clicking a project shows its board and opens its sessions if they were folded. Clicking it again while its board is on screen folds or opens them, so a double click from a terminal shows the board with the sessions folded. The arrow before a project does the same. Folding a parent also hides its subprojects, and its dots then count their tasks too. AgentBoard remembers which projects are folded.
 
-Drag a project up or down to reorder the sidebar, or use Move Up and Move Down in its context menu. New projects go to the bottom. The dots on the project row only count tasks that have no row of their own.
+Drag a project up or down to reorder the sidebar, or use Move Up and Move Down in its context menu. A subproject moves only among the subprojects of its parent. New projects go to the bottom. The dots on the project row only count tasks that have no row of their own.
 
 Right-click a session row for Task Details..., Stop (while the agent runs) or Move to Done (once it stopped).
 
@@ -30,7 +42,7 @@ Right-click a session row for Task Details..., Stop (while the agent runs) or Mo
 
 If the folder was moved or deleted, the sidebar row shows a warning icon and the board shows "Project folder not found" with Locate Folder... and Edit Project... Pi cannot start until the folder is found.
 
-The folder of a project cannot change while a current-tree Pi session runs in it. Stop the session first.
+The folder of a project cannot change while a current-tree Pi session runs in it or in one of its subprojects. Stop the session first. Subprojects inside a parent's old folder move to the new one with it.
 
 ### Export format
 

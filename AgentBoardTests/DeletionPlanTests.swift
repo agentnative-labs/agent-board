@@ -132,6 +132,17 @@ struct DeletionPlanTests {
         #expect(!project.message.contains("Pi session files are not deleted."))
     }
 
+    @Test func subprojectsAreCountedAndPluralised() {
+        var plan = projectPlan()
+        #expect(!plan.message.contains("subproject"))
+
+        plan.subprojectCount = 1
+        #expect(plan.message.contains("Also deletes 1 subproject."))
+
+        plan.subprojectCount = 4
+        #expect(plan.message.contains("Also deletes 4 subprojects."))
+    }
+
     @Test func oneTaskProjectReadsAsSingular() {
         let plan = DeletionPlan(
             subject: .project(id: projectID, name: "Solo"),

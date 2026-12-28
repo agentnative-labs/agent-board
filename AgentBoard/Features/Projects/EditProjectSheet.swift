@@ -29,7 +29,10 @@ struct EditProjectSheet: View {
     }
 
     private var isPathLocked: Bool {
-        isPathChanged && environment.processes.hasActiveCurrentTreeSession(projectPath: project.path)
+        guard isPathChanged else { return false }
+        // Changing a parent's folder rebases its subprojects, so their sessions lock it too.
+        let affected = [project] + ProjectTree.children(of: project.id, in: environment.board.projects)
+        return affected.contains { environment.processes.hasActiveCurrentTreeSession(projectPath: $0.path) }
     }
 
     var body: some View {

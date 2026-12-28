@@ -131,6 +131,36 @@ struct MigrationRunnerTests {
         #expect(try ProjectRepository(database: database).fetchAll().map(\.trustsPiResources) == [false])
     }
 
+    @Test func deletingAParentProjectCascadesToChildrenAndTheirTasks() throws {
+        let database = try Database(path: ":memory:")
+        try MigrationRunner.migrate(database)
+
+        #expect(Migration009_ProjectParent.migration.version == 9)
+        #expect(database.perform { $0.userVersion } >= Migration009_ProjectParent.migration.version)
+        #expect(try columnNames(of: "projects", in: database).contains("parent_id"))
+
+        let childID = "00000000-0000-0000-0000-000000000003"
+        let timestamp = "2024-01-01T00:00:00.000Z"
+        try database.perform { connection in
+            try connection.execute(sql: """
+                INSERT INTO projects (id, name, path, created_at, updated_at)
+                VALUES ('\(seededProjectID.uuidString)', 'Parent', '/tmp/a', '\(timestamp)', '\(timestamp)');
+                INSERT INTO projects (id, name, path, created_at, updated_at, parent_id)
+                VALUES ('\(childID)', 'Child', '/tmp/a/b', '\(timestamp)', '\(timestamp)', '\(seededProjectID.uuidString)');
+                INSERT INTO tasks (id, project_id, title, status, position, created_at, updated_at)
+                VALUES ('00000000-0000-0000-0000-000000000004', '\(childID)', 'T', 'backlog', 0, '\(timestamp)', '\(timestamp)');
+                DELETE FROM projects WHERE id = '\(seededProjectID.uuidString)';
+                """)
+        }
+
+        let remaining = try database.perform { connection in
+            let statement = try connection.prepare("SELECT (SELECT COUNT(*) FROM projects) + (SELECT COUNT(*) FROM tasks);")
+            try statement.step()
+            return statement.columnInt(at: 0)
+        }
+        #expect(remaining == 0)
+    }
+
     @Test func projectsCreatedBeforePositionsKeepTheirCreationOrder() throws {
         let database = try Database(path: ":memory:")
         let preposition = MigrationRunner.all.filter { $0.version < Migration006_ProjectPosition.migration.version }

@@ -1024,6 +1024,210 @@ struct BoardModelTests {
         #expect(reloaded.selectedProjectID == targetProject.id)
     }
 
+    private func makeFolder(subfolders: [String]) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in subfolders {
+            try FileManager.default.createDirectory(at: folder.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+        return folder
+    }
+
+    /// A parent with the children "a" and "b"; the parent is selected.
+    private func makeParentModel() throws -> (model: BoardModel, database: Database, folder: URL, parentID: UUID) {
+        let database = try Database(path: ":memory:")
+        try MigrationRunner.migrate(database)
+        let model = BoardModel(database: database)
+        let folder = try makeFolder(subfolders: ["a", "b"])
+        let parentID = try #require(model.addProject(name: "Parent", path: folder, defaultAgent: .opencode))
+        #expect(model.addSubfolderProjects(to: parentID) == SubfolderAdoption(added: 2, moved: 0, skipped: []))
+        return (model, database, folder, parentID)
+    }
+
+    @Test func addSubfolderProjectsAddsChildrenAndKeepsTheSelection() throws {
+        let (model, database, folder, parentID) = try makeParentModel()
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let children = ProjectTree.children(of: parentID, in: model.projects)
+        #expect(children.map(\.name) == ["a", "b"])
+        #expect(children.allSatisfy { $0.defaultAgent == .opencode })
+        #expect(model.selectedProjectID == parentID)
+        #expect(model.projectTreeIDs(parentID) == [parentID] + children.map(\.id))
+
+        let reloaded = BoardModel(database: database)
+        #expect(reloaded.projects.map(\.id) == model.projects.map(\.id))
+        #expect(reloaded.projects.map(\.parentID) == model.projects.map(\.parentID))
+
+        #expect(model.addSubfolderProjects(to: parentID) == SubfolderAdoption(added: 0, moved: 0, skipped: []))
+        #expect(model.projects.count == 3)
+    }
+
+    @Test func addSubfolderProjectsMovesTopLevelProjectsAndReportsSkippedOnes() throws {
+        let database = try Database(path: ":memory:")
+        try MigrationRunner.migrate(database)
+        let model = BoardModel(database: database)
+        let folder = try makeFolder(subfolders: ["fresh", "group/inner", "top"])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let topID = try #require(model.addProject(name: "Existing", path: folder.appendingPathComponent("top")))
+        let groupID = try #require(model.addProject(name: "Group", path: folder.appendingPathComponent("group")))
+        model.addSubfolderProjects(to: groupID)
+        let parentID = try #require(model.addProject(name: "Parent", path: folder))
+        model.toggleSidebarExpansion(for: parentID)
+
+        let adoption = model.addSubfolderProjects(to: parentID)
+
+        #expect(adoption == SubfolderAdoption(added: 1, moved: 1, skipped: ["group"]))
+        #expect(model.collapsedProjectIDs.isEmpty)
+        let reloaded = BoardModel(database: database)
+        for board in [model, reloaded] {
+            let moved = try #require(board.projects.first { $0.id == topID })
+            #expect(moved.parentID == parentID)
+            #expect(moved.name == "Existing")
+            #expect(board.projects.first { $0.id == groupID }?.parentID == nil)
+        }
+    }
+
+    @Test func addSubfolderProjectsRejectsAChildParent() throws {
+        let (model, _, folder, parentID) = try makeParentModel()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let child = try #require(ProjectTree.children(of: parentID, in: model.projects).first)
+        try FileManager.default.createDirectory(at: child.path.appendingPathComponent("deeper"), withIntermediateDirectories: true)
+        let before = model.projects
+
+        #expect(model.addSubfolderProjects(to: child.id) == nil)
+        #expect(model.projects == before)
+    }
+
+    @Test func addSubfolderProjectsReportsAnUnreadableFolder() throws {
+        let database = try Database(path: ":memory:")
+        try MigrationRunner.migrate(database)
+        let model = BoardModel(database: database)
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let id = try #require(model.addProject(name: "Missing", path: missing))
+
+        #expect(model.addSubfolderProjects(to: id) == nil)
+        #expect(model.lastError != nil)
+        #expect(model.projects.count == 1)
+    }
+
+    @Test func moveProjectToTopLevelClearsTheParentAndPersists() throws {
+        let (model, database, folder, parentID) = try makeParentModel()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let child = try #require(ProjectTree.children(of: parentID, in: model.projects).first)
+
+        model.moveProjectToTopLevel(child.id)
+
+        #expect(model.projects.first { $0.id == child.id }?.parentID == nil)
+        #expect(BoardModel(database: database).projects.first { $0.id == child.id }?.parentID == nil)
+        #expect(ProjectTree.children(of: parentID, in: model.projects).count == 1)
+    }
+
+    @Test func deleteProjectTakesChildrenTheirTasksAndTheSelectionAlong() throws {
+        let (model, database, folder, parentID) = try makeParentModel()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let keptID = try #require(model.addProject(name: "Kept", path: URL(fileURLWithPath: "/tmp/kept")))
+        let keptTaskID = try #require(model.addTask(title: "Kept", prompt: "", to: keptID))
+        let child = try #require(ProjectTree.children(of: parentID, in: model.projects).first)
+        let taskID = try #require(model.addTask(title: "Child task", prompt: "", to: child.id))
+        model.selectedProjectID = child.id
+        model.selectedTaskID = taskID
+        model.worktreeReminderTaskID = taskID
+
+        model.deleteProject(id: parentID)
+
+        #expect(model.projects.map(\.id) == [keptID])
+        #expect(model.tasks.map(\.id) == [keptTaskID])
+        #expect(model.selectedTaskID == nil)
+        #expect(model.worktreeReminderTaskID == nil)
+        #expect(model.selectedProjectID == keptID)
+        let reloaded = BoardModel(database: database)
+        #expect(reloaded.projects.map(\.id) == [keptID])
+        #expect(reloaded.tasks.map(\.id) == [keptTaskID])
+    }
+
+    @Test func selectionFallsBackToTheFirstProjectInDisplayOrder() throws {
+        let (model, database, folder, parentID) = try makeParentModel()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let children = ProjectTree.children(of: parentID, in: model.projects).map(\.id)
+        let doomedID = try #require(model.addProject(name: "Doomed", path: URL(fileURLWithPath: "/tmp/doomed")))
+        // The children are stored before their parent, so the first stored project is not the first row.
+        model.reorderProjects(children + [parentID, doomedID])
+
+        model.deleteProject(id: doomedID)
+        #expect(model.selectedProjectID == parentID)
+
+        try SettingsRepository(database: database).set(.lastOpenedProjectID, value: UUID().uuidString)
+        #expect(BoardModel(database: database).selectedProjectID == parentID)
+    }
+
+    @Test func programmaticSelectionOfAChildExpandsItsParent() throws {
+        let (model, _, folder, parentID) = try makeParentModel()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let child = try #require(ProjectTree.children(of: parentID, in: model.projects).first)
+        let taskID = try #require(model.addTask(title: "T", prompt: "", to: child.id))
+        let selections: [() -> Void] = [
+            { model.expandSidebar(for: child.id) },
+            { model.openSessionFromSidebar(taskID: taskID) },
+            { model.openTaskDetailsOnBoard(taskID: taskID) },
+        ]
+
+        for select in selections {
+            model.selectedProjectID = parentID
+            model.toggleSidebarExpansion(for: parentID)
+            #expect(model.collapsedProjectIDs == [parentID])
+            select()
+            #expect(model.collapsedProjectIDs.isEmpty)
+        }
+    }
+
+    @Test func restoringASelectedChildExpandsItsParentOnly() throws {
+        let (model, database, folder, parentID) = try makeParentModel()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let child = try #require(ProjectTree.children(of: parentID, in: model.projects).first)
+        model.toggleSidebarExpansion(for: parentID)
+        model.toggleSidebarExpansion(for: child.id)
+        model.selectedProjectID = child.id
+
+        let reloaded = BoardModel(database: database)
+
+        #expect(reloaded.selectedProjectID == child.id)
+        #expect(reloaded.collapsedProjectIDs == [child.id])
+        // The expansion is saved, not only applied in memory.
+        let stored = try #require(SettingsRepository(database: database).get(.collapsedSidebarProjects))
+        #expect(stored.contains(parentID.uuidString) == false)
+    }
+
+    @Test func collapsingAParentWithASelectedChildSelectsTheParent() throws {
+        let (model, _, folder, parentID) = try makeParentModel()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let child = try #require(ProjectTree.children(of: parentID, in: model.projects).first)
+        model.selectedProjectID = child.id
+
+        model.toggleSidebarExpansion(for: child.id)
+        #expect(model.selectedProjectID == child.id)
+
+        model.toggleSidebarExpansion(for: parentID)
+        #expect(model.selectedProjectID == parentID)
+        #expect(model.collapsedProjectIDs == [parentID, child.id])
+    }
+
+    @Test func movingAParentFolderRebasesTheChildrenInsideIt() throws {
+        let (model, database, folder, parentID) = try makeParentModel()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let children = ProjectTree.children(of: parentID, in: model.projects)
+        let outside = try #require(children.last)
+        model.updateProject(id: outside.id, name: outside.name, path: URL(fileURLWithPath: "/tmp/outside"))
+        let newFolder = try makeFolder(subfolders: ["a"])
+        defer { try? FileManager.default.removeItem(at: newFolder) }
+
+        model.updateProject(id: parentID, name: "Parent", path: newFolder)
+
+        let newPath = ProjectPathService.canonicalize(newFolder).path
+        for board in [model, BoardModel(database: database)] {
+            #expect(board.projects.map(\.path.path) == [newPath, newPath + "/a", "/tmp/outside"])
+        }
+    }
+
     @Test func taskWithExternallyDeletedWorktreeLoadsAndReportsWorktreeMissing() throws {
         let worktree = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: worktree, withIntermediateDirectories: true)

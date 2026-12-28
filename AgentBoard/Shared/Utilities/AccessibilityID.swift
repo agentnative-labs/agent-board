@@ -67,6 +67,7 @@ enum AccessibilityID {
     static let migrationStart = "migrationStart"
     static let migrationStartAnyway = "migrationStartAnyway"
     static let projectDefaultAgentPicker = "projectDefaultAgentPicker"
+    static let newProjectSubfoldersToggle = "newProjectSubfoldersToggle"
     static let openCodeRefresh = "openCodeRefresh"
     static let claudeCodeRefresh = "claudeCodeRefresh"
     static let agentCLIRefresh = "agentCLIRefresh"

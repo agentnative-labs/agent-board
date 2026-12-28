@@ -34,9 +34,19 @@ private let collapseLabel = "Collapse"
 private let taskDetailsMenuTitle = TaskDetailCommand.title + "..."
 private let moveToDoneMenuTitle = "Move to \(TaskStatus.done.title)"
 private let titleTimeMinSpacing: CGFloat = 4
+private let childIndent = disclosureWidth + projectRowSpacing
+private let addSubfoldersMenuTitle = "Add Subfolders as Projects"
+private let moveToTopLevelMenuTitle = "Move to Top Level"
+private let noNewSubfoldersTitle = "No New Subfolders"
+private let noNewSubfoldersMessage = "There is nothing to add."
+private let skippedSubfoldersTitle = "Some Folders Skipped"
 
 private func moreRowTitle(_ count: Int) -> String {
     "\(count) more"
+}
+
+private func skippedSubfoldersMessage(_ names: [String]) -> String {
+    "Already nested or with subprojects of their own: \(names.joined(separator: ", "))"
 }
 
 // Fresh id per failure so a repeated identical error restarts the auto-dismiss timer.
@@ -118,17 +128,24 @@ struct ProjectSidebarView: View {
                 }
             } else {
                 let projectIDs = board.projects.map(\.id)
+                let parents = ProjectTree.parents(in: board.projects)
+                let parentIDs = Set(parents.values)
                 let listings = Dictionary(uniqueKeysWithValues: board.projects.map { ($0.id, sessionListing(for: $0)) })
-                let rows = SidebarOutline.rows(projectIDs: projectIDs, listings: listings, collapsed: board.collapsedProjectIDs)
+                let rows = SidebarOutline.rows(
+                    projectIDs: ProjectTree.displayOrder(board.projects).map(\.id),
+                    listings: listings,
+                    collapsed: board.collapsedProjectIDs,
+                    parents: parents
+                )
                 List(selection: sidebarSelection) {
                     Section("Projects") {
                         ForEach(Array(rows.enumerated()), id: \.element) { index, row in
-                            sidebarRow(row, listings: listings, endsGroup: endsGroup(at: index, in: rows))
+                            sidebarRow(row, listings: listings, parents: parents, parentIDs: parentIDs, endsGroup: endsGroup(at: index, in: rows))
                         }
                         // Only project rows can be picked up; their sessions follow them.
                         .onMove { source, destination in
                             guard source.count == 1, let first = source.first,
-                                  let order = SidebarOutline.projectOrder(movingRowAt: first, to: destination, in: rows, projectIDs: projectIDs)
+                                  let order = SidebarOutline.projectOrder(movingRowAt: first, to: destination, in: rows, projectIDs: projectIDs, parents: parents)
                             else { return }
                             board.reorderProjects(order)
                         }
@@ -214,17 +231,25 @@ struct ProjectSidebarView: View {
     }
 
     @ViewBuilder
-    private func sidebarRow(_ row: SidebarOutline.Row, listings: [UUID: SidebarSessions.Listing], endsGroup: Bool) -> some View {
+    private func sidebarRow(
+        _ row: SidebarOutline.Row,
+        listings: [UUID: SidebarSessions.Listing],
+        parents: [UUID: UUID],
+        parentIDs: Set<UUID>,
+        endsGroup: Bool
+    ) -> some View {
         switch row {
         case .project(let projectID):
             if let project = board.projects.first(where: { $0.id == projectID }), let listing = listings[projectID] {
-                projectRow(project, listing: listing)
+                projectRow(project, listing: listing, hasChildren: parentIDs.contains(projectID))
+                    .padding(.leading, parents[projectID] == nil ? 0 : childIndent)
                     .tag(SidebarSelection.project(projectID))
-                    .contextMenu { projectMenu(project) }
+                    .contextMenu { projectMenu(project, parents: parents) }
             }
         case .session(let taskID):
             if let task = board.tasks.first(where: { $0.id == taskID }) {
                 sessionRow(task)
+                    .padding(.leading, parents[task.projectId] == nil ? 0 : childIndent)
                     // Space only after an open group keeps folded projects tight.
                     .padding(.bottom, endsGroup ? groupGap : 0)
                     .tag(SidebarSelection.session(taskID))
@@ -233,6 +258,7 @@ struct ProjectSidebarView: View {
             }
         case .more(let projectID, let count):
             moreRow(projectID, count: count)
+                .padding(.leading, parents[projectID] == nil ? 0 : childIndent)
                 .padding(.bottom, groupGap)
                 .tag(SidebarSelection.more(projectID))
                 .moveDisabled(true)
@@ -240,7 +266,7 @@ struct ProjectSidebarView: View {
     }
 
     @ViewBuilder
-    private func projectMenu(_ project: Project) -> some View {
+    private func projectMenu(_ project: Project, parents: [UUID: UUID]) -> some View {
         OpenInPreferredAppsButtons(target: project.path)
         Divider()
         Button("Edit Project...") {
@@ -257,35 +283,64 @@ struct ProjectSidebarView: View {
         }
         .disabled(!ProjectPathService.exists(project.path))
         Divider()
+        if parents[project.id] == nil {
+            Button(addSubfoldersMenuTitle) {
+                addSubfolders(to: project)
+            }
+            .disabled(!ProjectPathService.exists(project.path))
+        } else {
+            Button(moveToTopLevelMenuTitle) {
+                withAnimation(.snappy) {
+                    board.moveProjectToTopLevel(project.id)
+                }
+            }
+        }
+        Divider()
         let projectIDs = board.projects.map(\.id)
         Button(moveUpMenuTitle) {
             moveProject(project.id, by: -1)
         }
-        .disabled(projectIDs.first == project.id)
+        .disabled(SidebarOutline.projectOrder(moving: project.id, by: -1, in: projectIDs, parents: parents) == nil)
         Button(moveDownMenuTitle) {
             moveProject(project.id, by: 1)
         }
-        .disabled(projectIDs.last == project.id)
+        .disabled(SidebarOutline.projectOrder(moving: project.id, by: 1, in: projectIDs, parents: parents) == nil)
         Divider()
         Button("Delete Project...", role: .destructive) {
             board.projectPendingDeletion = project
         }
     }
 
+    private func addSubfolders(to project: Project) {
+        let adoption = withAnimation(.snappy) {
+            board.addSubfolderProjects(to: project.id)
+        }
+        guard let adoption else { return }
+        if adoption.added + adoption.moved == 0 {
+            let message = adoption.skipped.isEmpty ? noNewSubfoldersMessage : skippedSubfoldersMessage(adoption.skipped)
+            sidebarError = SidebarError(title: noNewSubfoldersTitle, message: message)
+        } else if !adoption.skipped.isEmpty {
+            sidebarError = SidebarError(title: skippedSubfoldersTitle, message: skippedSubfoldersMessage(adoption.skipped))
+        }
+    }
+
     private func moveProject(_ projectID: UUID, by offset: Int) {
-        guard let order = SidebarOutline.projectOrder(moving: projectID, by: offset, in: board.projects.map(\.id)) else { return }
+        let parents = ProjectTree.parents(in: board.projects)
+        guard let order = SidebarOutline.projectOrder(moving: projectID, by: offset, in: board.projects.map(\.id), parents: parents) else { return }
         withAnimation(.snappy) {
             board.reorderProjects(order)
         }
     }
 
-    private func projectRow(_ project: Project, listing: SidebarSessions.Listing) -> some View {
+    private func projectRow(_ project: Project, listing: SidebarSessions.Listing, hasChildren: Bool) -> some View {
         // Tasks with a session row of their own show their dot there, not twice.
         let isExpanded = !board.collapsedProjectIDs.contains(project.id)
         let shownTaskIDs = isExpanded ? Set(listing.visible.map(\.id)) : []
-        let summarized = board.tasks(for: project.id).filter { !shownTaskIDs.contains($0.id) }
+        // A folded parent hides its subprojects' rows, so it speaks for their tasks too.
+        let summarizedProjectIDs = Set(isExpanded ? [project.id] : board.projectTreeIDs(project.id))
+        let summarized = board.tasks.filter { summarizedProjectIDs.contains($0.projectId) && !shownTaskIDs.contains($0.id) }
         return HStack(spacing: projectRowSpacing) {
-            disclosure(for: project, hasSessions: !listing.visible.isEmpty)
+            disclosure(for: project, canFold: !listing.visible.isEmpty || hasChildren)
             // With many projects the sidebar is the only place that answers "which one should I
             // look at": green pulsing = working, grey = idle at the prompt, blue = finished while away.
             HStack(spacing: 4) {
@@ -323,15 +378,16 @@ struct ProjectSidebarView: View {
     private func handleProjectNameClick(_ projectID: UUID) {
         guard clickTracker.resolver.tapped(projectID: projectID, boardShown: board.isBoardShown(for: projectID), at: Date()),
               let project = board.projects.first(where: { $0.id == projectID }),
-              !sessionListing(for: project).visible.isEmpty else { return }
+              !sessionListing(for: project).visible.isEmpty || !ProjectTree.children(of: projectID, in: board.projects).isEmpty
+        else { return }
         withAnimation(.snappy) {
             board.toggleSidebarExpansion(for: projectID)
         }
     }
 
     @ViewBuilder
-    private func disclosure(for project: Project, hasSessions: Bool) -> some View {
-        if hasSessions {
+    private func disclosure(for project: Project, canFold: Bool) -> some View {
+        if canFold {
             let isExpanded = !board.collapsedProjectIDs.contains(project.id)
             Button {
                 withAnimation(.snappy) {

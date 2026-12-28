@@ -7,7 +7,7 @@ AgentBoard is a single-target SwiftUI app (`AgentBoard/`) with one unit test bun
 | Layer | Folder | Responsibility |
 | --- | --- | --- |
 | App | `AgentBoard/App` | Composition root, window and scene setup, app delegate (quit confirmation), file locations, user preferences. `BoardModel` lives in `AppModel.swift`. |
-| Domain | `AgentBoard/Domain` | Plain value types and pure logic: `Project`, `BoardTask`, `TaskStatus`, `RunContext`, `TaskRuntimeState`, `PTYRuntimeState`, `TaskOrdering`, `PromptComposer`, `ProjectExportDocument`, `SemanticVersion`; `Domain/Conversation` holds the chat model (`ConversationEvent`, `ConversationState`, `SessionInterface`) and `ConversationReducer`, which folds events into state. No I/O. |
+| Domain | `AgentBoard/Domain` | Plain value types and pure logic: `Project`, `BoardTask`, `TaskStatus`, `RunContext`, `TaskRuntimeState`, `PTYRuntimeState`, `TaskOrdering`, `PromptComposer`, `ProjectExportDocument`, `SemanticVersion`, `ProjectTree` (one level of subprojects derived from `Project.parentID`); `Domain/Conversation` holds the chat model (`ConversationEvent`, `ConversationState`, `SessionInterface`) and `ConversationReducer`, which folds events into state. No I/O. |
 | Persistence | `AgentBoard/Persistence` | SQLite wrapper (`Database`, `Connection`), repositories for projects, tasks and settings, numbered migrations. |
 | Services | `AgentBoard/Services` | Processes, Git, files and the network: PTY sessions, Pi process lifecycle, Pi runtime install, Git and worktrees, external apps, export files, updates. |
 | Features | `AgentBoard/Features` | SwiftUI views and their small view models, one folder per screen: Board, Preparation, Projects, Settings, TaskDetail, Terminal. |
@@ -39,6 +39,7 @@ AgentBoard is a single-target SwiftUI app (`AgentBoard/`) with one unit test bun
 | 2 | `Migration002_NormalizeTaskPositions.swift` | Renumbers positions to `0..<N` per project and status (backfill for an old ordering bug) |
 | 3 | `Migration003_AgentColumns.swift` | `tasks.agent` and `projects.default_agent`, both `TEXT NOT NULL DEFAULT 'pi'` |
 | 8 | `Migration008_SessionInterfaceAndTrust.swift` | `tasks.interface` (`terminal` or `chat`, default `terminal`) and `projects.trusts_pi_resources` (0 or 1, default 0) |
+| 9 | `Migration009_ProjectParent.swift` | `projects.parent_id`, a nullable reference to `projects` with `ON DELETE CASCADE` |
 
 See [development.md](development.md#adding-a-migration) for how to add one.
 

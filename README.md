@@ -18,6 +18,7 @@ The images come from `make screenshots`, which drives the app with demo data: [d
 ### Board
 
 - Projects are local folders; each has its own board. Add by folder picker or by dropping a folder on the sidebar.
+- A folder of repositories can be one project with its direct subfolders as subprojects, each with its own board. Turn it on when adding the folder, or use Add Subfolders as Projects later.
 - Three columns with custom drag to reorder within and across columns; order is saved to SQLite in one transaction.
 - Moving to In Progress opens a preparation sheet. It never starts Pi on its own.
 - Done is always a manual move.

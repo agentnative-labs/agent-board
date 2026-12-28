@@ -9,6 +9,13 @@ struct PendingMoveConfirmation: Equatable {
     let targetIndex: Int
 }
 
+struct SubfolderAdoption: Equatable, Sendable {
+    let added: Int
+    let moved: Int
+    // Folder names already in use by a project that cannot move under this parent.
+    let skipped: [String]
+}
+
 @MainActor
 @Observable
 final class BoardModel {
@@ -144,13 +151,17 @@ final class BoardModel {
            loadedProjects.contains(where: { $0.id == savedID }) {
             selectedProjectID = savedID
         } else {
-            selectedProjectID = loadedProjects.first?.id
+            selectedProjectID = ProjectTree.displayOrder(loadedProjects).first?.id
         }
 
         if hiddenCount > 0 {
             lastError = Self.unsupportedAgentTasksMessage(count: hiddenCount)
         }
         collapsedProjectIDs = Self.decodeProjectIDs(settingsRepository.get(.collapsedSidebarProjects))
+        // Only the parent: the restored project keeps its own folded state.
+        if let parentID = parentID(of: selectedProjectID) {
+            expandInSidebar([parentID])
+        }
     }
 
     func toggleSidebarExpansion(for projectID: UUID) {
@@ -158,7 +169,25 @@ final class BoardModel {
             collapsedProjectIDs.remove(projectID)
         } else {
             collapsedProjectIDs.insert(projectID)
+            // A folded parent hides its children, so the selection moves to a row that stays visible.
+            if parentID(of: selectedProjectID) == projectID {
+                selectedProjectID = projectID
+            }
         }
+        persistCollapsedProjectIDs()
+    }
+
+    private func parentID(of projectID: UUID?) -> UUID? {
+        projects.first { $0.id == projectID }?.parentID
+    }
+
+    private func expandInSidebar(_ projectIDs: Set<UUID>) {
+        guard !collapsedProjectIDs.isDisjoint(with: projectIDs) else { return }
+        collapsedProjectIDs.subtract(projectIDs)
+        persistCollapsedProjectIDs()
+    }
+
+    private func persistCollapsedProjectIDs() {
         do {
             let data = try JSONEncoder().encode(collapsedProjectIDs.map(\.uuidString).sorted())
             try settingsRepository.set(.collapsedSidebarProjects, value: String(decoding: data, as: UTF8.self))
@@ -168,9 +197,9 @@ final class BoardModel {
     }
 
     /// A click that brings a project's board on screen opens its sessions but never folds them.
+    /// A child's parent opens too, or the selected row would stay hidden.
     func expandSidebar(for projectID: UUID) {
-        guard collapsedProjectIDs.contains(projectID) else { return }
-        toggleSidebarExpansion(for: projectID)
+        expandInSidebar(Set([projectID, parentID(of: projectID)].compactMap { $0 }))
     }
 
     func isBoardShown(for projectID: UUID) -> Bool {
@@ -199,6 +228,7 @@ final class BoardModel {
     func openSessionFromSidebar(taskID: UUID) {
         guard let task = tasks.first(where: { $0.id == taskID }) else { return }
         selectedProjectID = task.projectId
+        expandSidebar(for: task.projectId)
         selectedTaskID = taskID
         openTerminal(for: taskID)
     }
@@ -207,6 +237,7 @@ final class BoardModel {
     func openTaskDetailsOnBoard(taskID: UUID) {
         guard let task = tasks.first(where: { $0.id == taskID }) else { return }
         selectedProjectID = task.projectId
+        expandSidebar(for: task.projectId)
         selectedTaskID = taskID
         showBoard(for: task.projectId)
         // Queued behind showBoard's deferred close so the board is in place before the sheet is up.
@@ -388,16 +419,78 @@ final class BoardModel {
         return copy.id
     }
 
-    func addProject(name: String, path: URL, defaultAgent: AgentKind = .default) {
+    @discardableResult
+    func addProject(name: String, path: URL, defaultAgent: AgentKind = .default) -> UUID? {
         let now = Date()
         let project = Project(id: UUID(), name: name, path: ProjectPathService.canonicalize(path), defaultAgent: defaultAgent, createdAt: now, updatedAt: now)
         do {
             try projectRepository.insert(project)
             projects.append(project)
             selectedProjectID = project.id
+            return project.id
         } catch {
             lastError = "Could not save the new project: \(error)"
+            return nil
         }
+    }
+
+    /// Turns the direct subfolders of a top-level project into its children: new folders are added,
+    /// existing top-level projects move under it. Nil when nothing was done because of an error.
+    @discardableResult
+    func addSubfolderProjects(to parentID: UUID) -> SubfolderAdoption? {
+        guard let parent = projects.first(where: { $0.id == parentID }), parent.parentID == nil else { return nil }
+        let subfolders: [URL]
+        do {
+            subfolders = try ProjectPathService.subfolders(of: parent.path)
+        } catch {
+            lastError = "Could not read the project folder: \(error)"
+            return nil
+        }
+        let plan = ProjectTree.adoptionPlan(parentID: parentID, parentPath: parent.path, subfolders: subfolders, projects: projects)
+        let now = Date()
+        let added = plan.new.map { folder in
+            Project(
+                id: UUID(),
+                name: folder.lastPathComponent,
+                path: folder,
+                defaultAgent: parent.defaultAgent,
+                parentID: parentID,
+                createdAt: now,
+                updatedAt: now
+            )
+        }
+        do {
+            try projectRepository.insert(added, reparenting: plan.moving, to: parentID)
+        } catch {
+            lastError = "Could not save the subfolder projects: \(error)"
+            return nil
+        }
+        setParentID(parentID, for: plan.moving)
+        projects.append(contentsOf: added)
+        expandInSidebar([parentID])
+        return SubfolderAdoption(added: added.count, moved: plan.moving.count, skipped: plan.skipped.map(\.lastPathComponent))
+    }
+
+    func moveProjectToTopLevel(_ id: UUID) {
+        guard parentID(of: id) != nil else { return }
+        do {
+            try projectRepository.insert([], reparenting: [id], to: nil)
+            setParentID(nil, for: [id])
+        } catch {
+            lastError = "Could not save the project: \(error)"
+        }
+    }
+
+    private func setParentID(_ parentID: UUID?, for projectIDs: [UUID]) {
+        let ids = Set(projectIDs)
+        for index in projects.indices where ids.contains(projects[index].id) {
+            projects[index].parentID = parentID
+        }
+    }
+
+    /// The project followed by its children.
+    func projectTreeIDs(_ id: UUID) -> [UUID] {
+        [id] + ProjectTree.children(of: id, in: projects).map(\.id)
     }
 
     @discardableResult
@@ -597,16 +690,29 @@ final class BoardModel {
         updateProject(id: id, name: name, path: path, defaultAgent: project.defaultAgent)
     }
 
+    /// Children inside a parent's old folder move along with it to the new one.
     func updateProject(id: UUID, name: String, path: URL, defaultAgent: AgentKind) {
         guard let index = projects.firstIndex(where: { $0.id == id }) else { return }
-        var updated = projects[index]
-        updated.name = name
-        updated.path = ProjectPathService.canonicalize(path)
-        updated.defaultAgent = defaultAgent
-        updated.updatedAt = Date()
+        let oldPath = projects[index].path
+        let newPath = ProjectPathService.canonicalize(path)
+        let now = Date()
+        var updated = projects
+        updated[index].name = name
+        updated[index].path = newPath
+        updated[index].defaultAgent = defaultAgent
+        updated[index].updatedAt = now
+        var changedIndices = [index]
+        if newPath.path != oldPath.path {
+            for childIndex in updated.indices where updated[childIndex].parentID == id {
+                guard let rebased = ProjectPathService.rebase(updated[childIndex].path, from: oldPath, to: newPath) else { continue }
+                updated[childIndex].path = rebased
+                updated[childIndex].updatedAt = now
+                changedIndices.append(childIndex)
+            }
+        }
         do {
-            try projectRepository.update(updated)
-            projects[index] = updated
+            try projectRepository.update(changedIndices.map { updated[$0] })
+            projects = updated
         } catch {
             lastError = "Could not save the project: \(error)"
         }
@@ -665,24 +771,26 @@ final class BoardModel {
         return project
     }
 
+    /// Takes the project's children along; their rows go through the FK cascade.
     func deleteProject(id: UUID) {
+        let projectIDsToDelete = Set(projectTreeIDs(id))
         do {
             try projectRepository.delete(id: id)
         } catch {
             lastError = "Could not delete the project: \(error)"
             return
         }
-        let taskIDsToDelete = tasks.filter { $0.projectId == id }.map(\.id)
-        tasks.removeAll { $0.projectId == id }
+        let taskIDsToDelete = Set(tasks.lazy.filter { projectIDsToDelete.contains($0.projectId) }.map(\.id))
+        tasks.removeAll { projectIDsToDelete.contains($0.projectId) }
         if selectedTaskID.map(taskIDsToDelete.contains) == true {
             selectedTaskID = nil
         }
         if worktreeReminderTaskID.map(taskIDsToDelete.contains) == true {
             worktreeReminderTaskID = nil
         }
-        projects.removeAll { $0.id == id }
-        if selectedProjectID == id {
-            selectedProjectID = projects.first?.id
+        projects.removeAll { projectIDsToDelete.contains($0.id) }
+        if selectedProjectID.map(projectIDsToDelete.contains) == true {
+            selectedProjectID = ProjectTree.displayOrder(projects).first?.id
         }
     }
 

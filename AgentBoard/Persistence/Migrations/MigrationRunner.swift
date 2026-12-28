@@ -7,7 +7,8 @@ enum MigrationRunner {
         Migration005_PigAgent.migration,
         Migration006_ProjectPosition.migration,
         Migration007_RetirePig.migration,
-        Migration008_SessionInterfaceAndTrust.migration
+        Migration008_SessionInterfaceAndTrust.migration,
+        Migration009_ProjectParent.migration
     ]
 
     static func migrate(_ db: Database) throws {

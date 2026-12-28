@@ -505,6 +505,7 @@ final class AppEnvironment {
     func open(_ target: AgentNotificationTarget) {
         guard board.tasks.contains(where: { $0.id == target.taskID }) else { return }
         board.selectedProjectID = target.projectID
+        board.expandSidebar(for: target.projectID)
         board.selectedTaskID = target.taskID
         // Through openTerminal so task details are dismissed and the detail swap is deferred,
         // the same as a click on a card.
@@ -608,9 +609,11 @@ final class AppEnvironment {
         switch item.kind {
         case .project(let project):
             board.selectedProjectID = project.id
+            board.expandSidebar(for: project.id)
             board.showBoard(for: project.id)
         case .task(let task, _):
             board.selectedProjectID = task.projectId
+            board.expandSidebar(for: task.projectId)
             board.selectedTaskID = task.id
             switch CommandPaletteRouting.destination(for: task, hasLiveSession: processes.session(for: task.id) != nil) {
             case .terminal: board.openTerminal(for: task.id)

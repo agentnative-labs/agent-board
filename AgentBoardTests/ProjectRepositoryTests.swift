@@ -67,6 +67,54 @@ struct ProjectRepositoryTests {
         #expect(try repository.fetchAll()[0].trustsPiResources == true)
     }
 
+    @Test func parentIDRoundTripsThroughInsertAndUpdate() throws {
+        let (repository, _) = try makeRepository()
+        let parent = makeProject()
+        var child = makeProject()
+        child.parentID = parent.id
+        try repository.insert(parent)
+        try repository.insert(child)
+        #expect(try repository.fetchAll().map(\.parentID) == [nil, parent.id])
+
+        child.parentID = nil
+        try repository.update(child)
+        #expect(try repository.fetchAll().map(\.parentID) == [nil, nil])
+
+        child.parentID = parent.id
+        try repository.update(child)
+        #expect(try repository.fetchAll().map(\.parentID) == [nil, parent.id])
+    }
+
+    @Test func insertReparentingAddsAndMovesThenClearsWithNil() throws {
+        let (repository, _) = try makeRepository()
+        let parent = makeProject()
+        let existing = makeProject()
+        var added = makeProject()
+        added.parentID = parent.id
+        try repository.insert(parent)
+        try repository.insert(existing)
+
+        try repository.insert([added], reparenting: [existing.id], to: parent.id)
+        let nested = try repository.fetchAll()
+        #expect(nested.map(\.id) == [parent.id, existing.id, added.id])
+        #expect(nested.map(\.parentID) == [nil, parent.id, parent.id])
+
+        try repository.insert([], reparenting: [existing.id], to: nil)
+        #expect(try repository.fetchAll().map(\.parentID) == [nil, nil, parent.id])
+    }
+
+    @Test func aFailedReparentLeavesNoInsertedProjectBehind() throws {
+        let (repository, _) = try makeRepository()
+        let existing = makeProject()
+        try repository.insert(existing)
+
+        // The unknown parent violates the foreign key after the insert already ran.
+        #expect(throws: DatabaseError.self) {
+            try repository.insert([makeProject()], reparenting: [existing.id], to: UUID())
+        }
+        #expect(try repository.fetchAll().map(\.id) == [existing.id])
+    }
+
     @Test func fetchAllOrdersByInsertionThenByStoredPositions() throws {
         let (repository, _) = try makeRepository()
         let older = Project(id: UUID(), name: "Older", path: URL(fileURLWithPath: "/tmp/older"), defaultAgent: .default, createdAt: Date(timeIntervalSince1970: 0), updatedAt: Date())
