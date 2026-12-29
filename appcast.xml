@@ -3,20 +3,28 @@
     <channel>
         <title>AgentBoard</title>
         <item>
+            <title>1.2.1</title>
+            <pubDate>Tue, 29 Dec 2026 18:00:24 +0300</pubDate>
+            <sparkle:version>106</sparkle:version>
+            <sparkle:shortVersionString>1.2.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description sparkle:format="markdown"><![CDATA[### New
+  - **Cmd+K clears the project shell.** In the Terminal drawer, Cmd+K wipes the screen and the scrollback and keeps the current prompt line. It does not apply to an agent's terminal, and a shortcut you recorded on Cmd+K still takes precedence.
+]]></description>
+            <enclosure url="https://github.com/agentnative-labs/agent-board/releases/download/v1.2.1/AgentBoard-1.2.1.zip" length="48490990" type="application/octet-stream" sparkle:edSignature="2AD0+pjBUUwb/XfZwH+Ki6+M6uMlW6j2jfc4ZTa7fw5YwELfb6oOcsMqvDrDI6bM7clTgTGZYijS0sQeEMidCA=="/>
+            <sparkle:deltas>
+                <enclosure url="https://github.com/agentnative-labs/agent-board/releases/download/v1.2.1/AgentBoard106-104.delta" sparkle:deltaFrom="104" length="381658" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="941872" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="bU/uEMDPpNGppde648TLqDOYeW/2T9g0iBBwHxEezzLuQGHhIPX+Fdwr43LppDcT1aWt5Id4nRTt4HzqM2oECQ=="/>
+                <enclosure url="https://github.com/agentnative-labs/agent-board/releases/download/v1.2.1/AgentBoard106-103.delta" sparkle:deltaFrom="103" length="503650" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="941872" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="n4rPC8WEN/Alv0x0kzdeSSSA1UX1EyPt0TC7/MNWSKiFIQEJRMF2vzLffi4Bn5tTwOIEV/eekuyAPREEuyToDw=="/>
+            </sparkle:deltas>
+        </item>
+        <item>
             <title>1.2.0</title>
             <pubDate>Mon, 28 Dec 2026 06:47:16 +0000</pubDate>
             <sparkle:version>104</sparkle:version>
             <sparkle:shortVersionString>1.2.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description sparkle:format="markdown"><![CDATA[### New
-- **Subprojects.** Add a parent folder and its subfolders become projects of their own, listed under it in the sidebar. Each has its own board, so Open In and the remote link work per folder. Use "Add Subfolders as Projects" on an existing project, or the toggle in the New Project sheet.
-- **agent-cli agent.** Run agent-cli sessions from the board, with session options, a readiness check and commit message generation.
-- **Homebrew.** Install with `brew install --cask agentnative-labs/tap/agent-board`.
-
-### Changed
-- Deleting a parent project also deletes its subprojects; "Move to Top Level" takes one out first.
-]]></description>
             <enclosure url="https://github.com/agentnative-labs/agent-board/releases/download/v1.2.0/AgentBoard-1.2.0.zip" length="47466231" type="application/octet-stream" sparkle:edSignature="7icLQBgymHuly1s7eBFj3Lc+DS3/Kz/J/p/nAEOuIOeZ6e1t8RI4u2qwj+fm1nRTzuHjJzm73/I5hdKXRX0YCg=="/>
             <sparkle:deltas>
                 <enclosure url="https://github.com/agentnative-labs/agent-board/releases/download/v1.2.0/AgentBoard104-103.delta" sparkle:deltaFrom="103" length="425710" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="941872" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="fn2aTyMABxZ5Sa8bwKLRR9ImaomrySoOnzfppxYY8rza4DMM0oIbq5j149cSdB1avAFo5c7TytNEu/BAcxVrBA=="/>
