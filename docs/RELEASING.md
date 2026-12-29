@@ -115,7 +115,7 @@ Both channels share one feed, `appcast.xml`. Moving the feed to Cloudflare Pages
 
 ## Homebrew cask
 
-Users install with `brew install --cask agentnative-labs/tap/agent-board`. The `cask` job in `release.yml` runs on stable releases only, after the GitHub Release and the appcast are published; a beta run never touches the tap. It downloads the published zip, and `scripts/publish-cask.sh` computes its sha256, renders `scripts/cask.rb.tmpl` and pushes `Casks/agent-board.rb` to `agentnative-labs/homebrew-tap`. Edit the template, never the file in the tap.
+Users install with `brew install --cask agentnative-labs/tap/agent-board`. The `cask` job in `release.yml` runs on stable releases only, after the GitHub Release and the appcast are published; a beta run never touches the tap. It runs on `macos-latest`, or on the maintainer's Mac with `runner=self-hosted` (see [Temporary: self-hosted runner](#temporary-self-hosted-runner)). It downloads the published zip, and `scripts/publish-cask.sh` computes its sha256, renders `scripts/cask.rb.tmpl` and pushes `Casks/agent-board.rb` to `agentnative-labs/homebrew-tap`. Edit the template, never the file in the tap.
 
 Stable versions must be three numeric parts, `x.y.z`, because the cask requires it. A stable run with any other version stops before anything is built or published. Beta versions are not restricted.
 
@@ -133,6 +133,8 @@ When something goes wrong:
   read -rs TAP_GITHUB_TOKEN && export TAP_GITHUB_TOKEN    # paste the token, then press Return
   ALLOW_DOWNGRADE=1 VERSION=<version> ZIP_PATH=<download dir>/AgentBoard-<version>.zip scripts/publish-cask.sh
   ```
+
+  The same commands without `ALLOW_DOWNGRADE=1` publish a normal version whose `cask` job could not run.
 
 To see what would be published without a token or a push:
 
@@ -159,7 +161,7 @@ As a guard, the script fails an ad-hoc build whose signature still carries the `
 
 ## Temporary: self-hosted runner
 
-The `xcode-27` pool sometimes has no free machine. The `runner` input of the Release workflow can send the `release` job to the maintainer's Mac instead; the default is `github-hosted`. Remove the input and its steps once the hosted pool is reliable again.
+The `xcode-27` pool sometimes has no free machine. The `runner` input of the Release workflow can send the `release` and `cask` jobs to the maintainer's Mac instead; the default is `github-hosted`. Remove the input and its steps once the hosted pool is reliable again.
 
 To use it:
 
@@ -177,13 +179,14 @@ Differences from the hosted run:
 
 - It builds with the Xcode installed at `/Applications/Xcode.app`, which must be 27.x. The hosted image is pinned to 27.0, so the two can differ in minor version.
 - It sets `SKIP_LAUNCH_CHECK=1`, so the launch smoke test does not run.
-- The `cask` job still runs on `macos-latest`.
+- The `cask` job runs on the Mac too. It needs `gh` on the runner's `PATH` to download the published zip.
 
 Caveats:
 
-- There is no automatic fallback. A run started with `runner=self-hosted` waits until that runner picks it up; to switch, cancel it and dispatch again.
+- There is no automatic fallback. A run started with `runner=self-hosted` waits until that runner picks it up. To switch runners, cancel and dispatch again only if the `release` job has not published yet.
+- If the `cask` job is waiting or has failed, the release is already published, so never dispatch the same version again. Bring the Mac's runner back online (a waiting job then starts; for a failed one use "Re-run failed jobs", which runs only `cask`), or publish the cask locally with `scripts/publish-cask.sh` (see [Homebrew cask](#homebrew-cask)). A re-run uses the workflow file of the original commit, so it runs where that commit's workflow says.
 - "Re-run failed jobs" keeps the runner chosen at dispatch.
-- The job's secrets are present on the Mac while it runs, and the same runner also executes CI for the organization's public repositories. Keep "Require approval for all external contributors" enabled there.
+- Each job's secrets are present on the Mac while it runs, and the same runner also executes CI for the organization's public repositories. Keep "Require approval for all external contributors" enabled there.
 
 ## Local dry run
 

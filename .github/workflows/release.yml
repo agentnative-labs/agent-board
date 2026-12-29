@@ -25,7 +25,7 @@ on:
         required: false
         type: string
       runner:
-        description: "Where the release job runs. self-hosted is temporary, for when no xcode-27 runner is free"
+        description: "Where the release and cask jobs run. self-hosted is temporary, for when no xcode-27 runner is free"
         required: true
         default: github-hosted
         type: choice
@@ -201,8 +201,8 @@ jobs:
   cask:
     needs: release
     if: inputs.channel == 'stable'
-    # publish-cask.sh needs codesign and ditto.
-    runs-on: macos-latest
+    # publish-cask.sh needs codesign and ditto; like release, this job follows the runner input.
+    runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted","macOS","ARM64"]') || 'macos-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -219,6 +219,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern "AgentBoard-$VERSION.zip" --dir "$RUNNER_TEMP"
+
+      # publish-cask.sh commits and pushes with git; the maintainer's config could sign that commit or rewrite the tap URL.
+      - name: Isolate HOME and git config for publishing (self-hosted)
+        if: runner.environment == 'self-hosted'
+        run: |
+          mkdir -p "$RUNNER_TEMP/home"
+          echo "HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
+          echo "GIT_CONFIG_NOSYSTEM=1" >> "$GITHUB_ENV"
 
       - name: Publish the Homebrew cask
         env:
