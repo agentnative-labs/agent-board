@@ -1,6 +1,6 @@
 # User Guide
 
-AgentBoard has no keyboard shortcuts in V1 apart from Find in Terminal (Cmd+F) and the ones you record yourself in Settings > Shortcuts. Every action is a button, a menu item or a context menu item. AgentBoard always uses thin scroll bars that appear while scrolling, whatever the macOS "Show scroll bars" setting says.
+AgentBoard has no keyboard shortcuts in V1 apart from Find in Terminal (Cmd+F), Clear in the project shell (Cmd+K) and the ones you record yourself in Settings > Shortcuts. Every action is a button, a menu item or a context menu item. AgentBoard always uses thin scroll bars that appear while scrolling, whatever the macOS "Show scroll bars" setting says.
 
 ## Projects
 
@@ -63,7 +63,7 @@ Three columns: Backlog, In Progress, Done. The header shows the project name, pa
 | Card status | Dots before the title: green pulsing while the agent works, grey while Pi is idle at its prompt, blue when it finished while you were away, orange when the agent is waiting for your answer (OpenCode permissions and questions). The badge below reads Working or Idle. An idle Pi shows a small stop button at the bottom right; one click stops it, no confirmation. Each card shows its agent (Pi or OpenCode) as the first badge below the prompt. Below the prompt, the first line of the agent's last message appears once a session exists. |
 | Clear Done | Clear in the Done column header. Asks first, then deletes every Done task of the project like Delete Task does. |
 
-Terminal (toolbar) opens a login shell in the project folder at the bottom of the board. Hiding it keeps the shell running; Close or `exit` ends it. Shells end when the project is deleted or AgentBoard quits. It is also available on a task's terminal screen, and View > Toggle Terminal toggles it. It has no default key; set one in Settings > Shortcuts.
+Terminal (toolbar) opens a login shell in the project folder at the bottom of the board. Hiding it keeps the shell running; Close or `exit` ends it. Shells end when the project is deleted or AgentBoard quits. It is also available on a task's terminal screen, and View > Toggle Terminal toggles it. It has no default key; set one in Settings > Shortcuts. Cmd+K clears the screen and the scrollback of that shell and keeps the current prompt line. It does nothing while a full-screen program such as vim or less is running in the shell; it does not apply to an agent's terminal, and a shortcut recorded on Cmd+K in Settings > Shortcuts takes precedence.
 
 Rules worth knowing:
 

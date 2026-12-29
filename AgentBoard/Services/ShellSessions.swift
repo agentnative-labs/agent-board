@@ -25,6 +25,10 @@ final class ShellSessions {
         sessions[projectID]
     }
 
+    func owns(_ terminalView: AgentBoardTerminalView) -> Bool {
+        sessions.values.contains { $0.terminalView === terminalView }
+    }
+
     var runningCount: Int {
         sessions.values.filter { $0.state.isRunning }.count
     }

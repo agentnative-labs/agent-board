@@ -63,6 +63,24 @@ struct ShellSessionsTests {
         #expect(second !== first)
     }
 
+    @Test func ownsOnlyTheTerminalsOfHeldShells() {
+        let shells = makeShells(script: "sleep 30")
+        let forgotten = UUID()
+        let closed = UUID()
+        let first = shells.open(projectID: forgotten, directory: Self.directory)
+        let second = shells.open(projectID: closed, directory: Self.directory)
+
+        #expect(shells.owns(first.terminalView))
+        #expect(shells.owns(second.terminalView))
+        #expect(!shells.owns(PTYSession().terminalView))
+
+        shells.forget(projectID: forgotten)
+        shells.close(projectID: closed)
+        #expect(!shells.owns(first.terminalView))
+        #expect(!shells.owns(second.terminalView))
+        first.terminate()
+    }
+
     @Test func openReplacesAnExitedShell() async throws {
         let shells = makeShells(script: "exit 0")
         let projectID = UUID()

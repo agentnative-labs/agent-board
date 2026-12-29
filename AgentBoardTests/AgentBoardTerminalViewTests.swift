@@ -16,7 +16,7 @@ private extension CGPoint {
     init(width: CGFloat, height: CGFloat) { self.init(x: width, y: height) }
 }
 
-private final class CapturingTerminalDelegate: TerminalViewDelegate {
+final class CapturingTerminalDelegate: TerminalViewDelegate {
     private(set) var sent = ""
 
     func clearSent() { sent = "" }
