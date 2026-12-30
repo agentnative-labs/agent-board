@@ -13,6 +13,44 @@ AgentBoard is a native macOS Kanban board for running coding agents on your loca
 
 The images come from `make screenshots`, which drives the app with demo data: [docs/development.md](docs/development.md#screenshots).
 
+## Install
+
+```sh
+brew install --cask agentnative-labs/tap/agent-board
+```
+
+Then open AgentBoard and click Install Latest in Settings > Pi Runtime to install Pi. For OpenCode or Claude Code, use Install in their Settings tab, or install them yourself.
+
+The cask removes the quarantine flag from the ad-hoc signed app, so the Open Anyway step below is not needed. The tap only carries stable releases. For upgrading and uninstalling with Homebrew, see [Updating and uninstalling](#updating-and-uninstalling).
+
+### Without Homebrew
+
+1. Download the newest `AgentBoard-<version>.zip` from [Releases](https://github.com/agentnative-labs/agent-board/releases).
+2. Unzip and move `AgentBoard.app` to `/Applications`.
+3. Open it. On first open, macOS shows "AgentBoard Not Opened" because it cannot verify the app. Open System Settings > Privacy & Security, click Open Anyway next to the AgentBoard message, and confirm. This happens because releases are ad-hoc signed without a paid Apple Developer account. It is needed once per install.
+4. In Settings > Pi Runtime, click Install Latest to install Pi. For OpenCode or Claude Code, use Install in their Settings tab, or install them yourself.
+
+## Requirements
+
+- macOS 26 or later.
+- An Apple Silicon (arm64) Mac; the bundled Node binary is arm64 only.
+- A provider login for the agent you use: in `~/.pi/agent` for Pi, in OpenCode or Claude Code for those.
+- Git, installed with the Xcode Command Line Tools (`xcode-select --install`).
+
+No global Node or Pi install is needed. If you already use Pi, AgentBoard reuses `~/.pi/agent` and only deletes the session files of tasks you delete.
+
+## Quick start
+
+1. **Add a project.** Sidebar: New Project > New Project..., or drop a folder on the sidebar.
+2. **Create a task.** New Task in the board header. Give it a title and a prompt.
+3. **Move it to In Progress.** Drag the card. The preparation sheet opens.
+4. **Prepare.** Edit the prompt, pick the agent, tick Plan first if you want a plan before code, and choose Current Working Tree (default) or New Worktree. Resolve any warning shown.
+5. **Start.** The terminal workspace replaces the board, with the agent running in it.
+6. **Work in the terminal.** Type to the agent directly. Back to Board keeps it running; double-click the card to return. Use Resume after the agent exits or after a restart.
+7. **Move to Done yourself** when you are satisfied. AgentBoard never does it for you.
+
+Details: [User Guide](docs/user-guide.md).
+
 ## Features
 
 ### Board
@@ -102,31 +140,16 @@ The images come from `make screenshots`, which drives the app with demo data: [d
 - Sparkle self-updates with EdDSA-signed releases.
 - Stable or Beta channel, automatic checks, and AgentBoard > Check for Updates...
 
-## Requirements
+## Updating and uninstalling
 
-- macOS 26 or later.
-- An Apple Silicon (arm64) Mac; the bundled Node binary is arm64 only.
-- A provider login for the agent you use: in `~/.pi/agent` for Pi, in OpenCode or Claude Code for those.
-- Git, installed with the Xcode Command Line Tools (`xcode-select --install`).
+AgentBoard checks `https://agentnative-labs.github.io/agent-board/appcast.xml` daily. Every update is verified against the EdDSA key built into the app, so updates install without Gatekeeper prompts.
 
-No global Node or Pi install is needed. If you already use Pi, AgentBoard reuses `~/.pi/agent` and only deletes the session files of tasks you delete.
+- Settings > General > Updates: Check automatically, and Channel. Stable is the default; choose Beta to get beta builds.
+- Check now: AgentBoard > Check for Updates...
 
-## Install
-
-Install with [Homebrew](#homebrew), or by hand:
-
-1. Download the newest `AgentBoard-<version>.zip` from [Releases](https://github.com/agentnative-labs/agent-board/releases).
-2. Unzip and move `AgentBoard.app` to `/Applications`.
-3. Open it. On first open, macOS shows "AgentBoard Not Opened" because it cannot verify the app. Open System Settings > Privacy & Security, click Open Anyway next to the AgentBoard message, and confirm. This happens because releases are ad-hoc signed without a paid Apple Developer account. It is needed once per install.
-4. In Settings > Pi Runtime, click Install Latest to install Pi. For OpenCode or Claude Code, use Install in their Settings tab, or install them yourself.
+Pi is updated separately in Settings > Pi Runtime; OpenCode and Claude Code with Update in their Settings tab.
 
 ### Homebrew
-
-```sh
-brew install --cask agentnative-labs/tap/agent-board
-```
-
-The cask removes the quarantine flag from the ad-hoc signed app, so the Open Anyway step is not needed. Then install Pi as in step 4 above. The tap only carries stable releases.
 
 The app keeps updating itself. `brew upgrade` also upgrades it, but only when the installed app is older than the version in the tap; set `HOMEBREW_NO_UPGRADE_AUTO_UPDATES_CASKS=1` to leave updates to the app. Quit AgentBoard before a Homebrew upgrade or uninstall: Homebrew asks it to quit, but continues after 10 seconds even if the app is still running.
 
@@ -136,27 +159,6 @@ brew uninstall --zap --cask agent-board   # also deletes your data
 ```
 
 **`--zap` deletes `~/Library/Application Support/AgentBoard`**: the board database, the task worktrees with any uncommitted work in them, and the installed Pi runtime.
-
-### Updates
-
-AgentBoard checks `https://agentnative-labs.github.io/agent-board/appcast.xml` daily. Every update is verified against the EdDSA key built into the app, so updates install without Gatekeeper prompts.
-
-- Settings > General > Updates: Check automatically, and Channel. Stable is the default; choose Beta to get beta builds.
-- Check now: AgentBoard > Check for Updates...
-
-Pi is updated separately in Settings > Pi Runtime; OpenCode and Claude Code with Update in their Settings tab.
-
-## Quick start
-
-1. **Add a project.** Sidebar: New Project > New Project..., or drop a folder on the sidebar.
-2. **Create a task.** New Task in the board header. Give it a title and a prompt.
-3. **Move it to In Progress.** Drag the card. The preparation sheet opens.
-4. **Prepare.** Edit the prompt, pick the agent, tick Plan first if you want a plan before code, and choose Current Working Tree (default) or New Worktree. Resolve any warning shown.
-5. **Start.** The terminal workspace replaces the board, with the agent running in it.
-6. **Work in the terminal.** Type to the agent directly. Back to Board keeps it running; double-click the card to return. Use Resume after the agent exits or after a restart.
-7. **Move to Done yourself** when you are satisfied. AgentBoard never does it for you.
-
-Details: [User Guide](docs/user-guide.md).
 
 ## Development requirements
 
